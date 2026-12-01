@@ -6430,7 +6430,27 @@ class DwarfSession:
                 altitude=altitude,
                 source="device_state_16405",
             )
+        focus_position = self._focus_position_from_device_state(response)
+        if focus_position is not None:
+            parsed["focus_position"] = focus_position
+            focuser = self.focuser_state
+            # Focus notifications (15257) are fresher while a move is running.
+            if not focuser.is_moving:
+                focuser.position = max(0, min(focus_position, 20000))
+                focuser.last_update = time.time()
         return parsed
+
+    @staticmethod
+    def _focus_position_from_device_state(response: Message) -> int | None:
+        """Return the tele focus motor position from a 16405 snapshot, if present."""
+
+        has_field = getattr(response, "HasField", None)
+        if not callable(has_field) or not response.HasField("focus_motor_state_info"):
+            return None
+        focus = response.focus_motor_state_info
+        if not focus.HasField("focus_position"):
+            return None
+        return int(focus.focus_position.pos)
 
     async def _query_astro_capture_operation_state(self) -> int | None:
         """Mirror the APK's 16405 whole-device state query for tele RAW state."""
@@ -7990,6 +8010,20 @@ class DwarfSession:
             return
         await self._ensure_ws()
         if self._uses_v3_protocol():
+            # The task-center snapshot carries the focus motor's current position.
+            # The user infinity position below is only a saved setting, so it is a
+            # fallback for firmware whose snapshot lacks the focus position.
+            try:
+                snapshot = await self._refresh_v3_device_state()
+            except Exception as exc:  # pragma: no cover - hardware dependent
+                snapshot = None
+                logger.debug("dwarf.focus.v3_snapshot_failed", error=str(exc))
+            if snapshot is not None and "focus_position" in snapshot:
+                logger.info(
+                    "dwarf.focus.position_from_device_state",
+                    position=state.position,
+                )
+                return
             request = ReqGetUserInfinityPos()
             try:
                 response = await self._send_request(
