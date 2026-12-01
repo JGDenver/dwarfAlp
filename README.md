@@ -25,7 +25,7 @@ Start with an attended, short test exposure before using an automated sequence.
 | --- | :---: | :---: | :---: | :---: | --- |
 | DWARF 2 | Implemented | Implemented | Implemented | Not present | Automated tests; current hardware not physically verified |
 | DWARF 3 | Implemented | Implemented | Implemented | Implemented | Automated tests and physical camera, focuser, filter, slew, and NINA capture tests |
-| DWARF mini | Implemented | Implemented | Implemented | Implemented | Automated tests and physical camera/filter capture tests |
+| DWARF mini | Implemented | Implemented | Implemented | Implemented | Automated tests and physical camera/filter capture tests; camera, filters, focuser and axis moves through PINS on a Raspberry Pi 5 |
 | Draco Standard / SHO | Implemented | Implemented | Implemented | Implemented (Astro/HO, SHO adds SO) | Draco SHO 1.1.0.134: camera, filters, focuser, axis moves, rotator, dew heater and cooling |
 
 The Draco additionally exposes a **Rotator** (camera roll, for framing) and a

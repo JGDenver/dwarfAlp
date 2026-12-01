@@ -6,8 +6,9 @@ to any Alpaca client: [PINS](https://github.com/nitr57/pins) (the Linux port of
 N.I.N.A. used with Touch 'N' Stars) on the same Pi, or N.I.N.A. on another computer.
 The Windows Control Center is not installed; settings live in a YAML file.
 
-Status: experimental. The server code is shared with Windows, but the Pi install has
-not yet been verified with physical hardware. Start with an attended test exposure.
+Status: experimental. Verified on a Raspberry Pi 5 (Trixie) with PINS and a DWARF mini:
+installer, discovery, camera exposures, filter changes, focuser moves and manual axis
+moves. GoTo has not been verified on the Pi yet. Start with an attended test exposure.
 
 ## Requirements
 
@@ -69,6 +70,17 @@ The Pi 5 has one Wi-Fi radio, so choose one of these:
   such as your home Wi-Fi or a hotspot run by the Pi. Set `dwarf_ap_ip` to the DWARF's
   address on that network.
 
+The DWARF must keep the same address, or dwarfAlp loses it. On a home network, reserve
+the address in your router. On the PINS hotspot (NetworkManager, `10.42.0.0/24`),
+reserve it on the Pi with the DWARF's MAC address, which `ip neigh` shows:
+
+```bash
+echo 'dhcp-host=<dwarf-mac>,10.42.0.80,dwarf,infinite' \
+    | sudo tee /etc/NetworkManager/dnsmasq-shared.d/dwarf.conf
+```
+
+The reservation applies the next time the hotspot starts, for example after a reboot.
+
 To join the DWARF to a network over Bluetooth from the Pi:
 
 ```bash
@@ -91,7 +103,22 @@ LAN address from another computer. Check from the Pi with:
 curl http://127.0.0.1:11111/management/v1/configureddevices
 ```
 
-Then follow the [NINA guide](../user-guide/nina.md); it applies to PINS too.
+The device list shows one entry per Pi address (for example `127.0.0.1`, the hotspot
+and the LAN address). They are all the same dwarfAlp server; the DWARF itself never
+appears there, because dwarfAlp reaches it through `dwarf_ap_ip`.
+
+Then follow the [NINA guide](../user-guide/nina.md); it applies to PINS too. Notes from
+testing with PINS:
+
+- PINS answers Alpaca discovery on the same UDP port, 32227. dwarfAlp shares the port
+  with it, so both servers reply to a scan.
+- Choose **No guider**. The DWARF accepts no guide pulses, so PHD2 cannot guide it.
+- The first exposure takes about 15 s, even for 1 s, while the DWARF switches to its
+  astronomy mode. Do not cancel it.
+- Only the exposure times the DWARF offers work; any other time is refused with the
+  list (see [device support](../user-guide/device-models.md)). In daylight the shortest
+  astronomy exposure, 1 s, saturates: every pixel reads 4095, which PINS shows as a
+  flat image.
 
 ## Logs and updates
 
