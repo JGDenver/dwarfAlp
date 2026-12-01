@@ -40,11 +40,30 @@ class DiscoveryService:
     async def _serve(self) -> None:
         loop = asyncio.get_running_loop()
         interface = _resolve_discovery_interface(self.settings)
-        transport, protocol = await loop.create_datagram_endpoint(
-            lambda: _DiscoveryProtocol(self.settings),
-            local_addr=(interface, self.settings.discovery_port),
-            allow_broadcast=True,
-        )
+        try:
+            if sys.platform.startswith("win"):
+                transport, protocol = await loop.create_datagram_endpoint(
+                    lambda: _DiscoveryProtocol(self.settings),
+                    local_addr=(interface, self.settings.discovery_port),
+                    allow_broadcast=True,
+                )
+            else:
+                transport, protocol = await loop.create_datagram_endpoint(
+                    lambda: _DiscoveryProtocol(self.settings),
+                    sock=_open_shared_discovery_socket(
+                        interface, self.settings.discovery_port
+                    ),
+                )
+        except OSError as exc:
+            # This runs in a background task, so without logging here a failed bind
+            # would leave the server running with discovery silently missing.
+            logger.error(
+                "discovery.failed",
+                interface=interface,
+                port=self.settings.discovery_port,
+                error=str(exc),
+            )
+            return
         logger.info(
             "discovery.started",
             interface=interface,
@@ -107,6 +126,30 @@ def _resolve_advertised_host(settings: Settings) -> str:
             except OSError:
                 pass
     return host
+
+
+def _open_shared_discovery_socket(interface: str, port: int) -> socket.socket:
+    """Bind the discovery port so that other Alpaca servers on this host can share it.
+
+    The Alpaca discovery port is fixed, and other Alpaca servers often run on the
+    same machine (PINS, the Linux port of N.I.N.A., answers on it too). With
+    SO_REUSEADDR (and SO_REUSEPORT where available) on every socket, Linux and
+    macOS deliver each broadcast discovery request to all of them. Windows is left
+    out because SO_REUSEADDR there lets one socket take over another's port.
+    """
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if hasattr(socket, "SO_REUSEPORT"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.bind((interface, port))
+        sock.setblocking(False)
+    except OSError:
+        sock.close()
+        raise
+    return sock
 
 
 def _resolve_discovery_interface(settings: Settings) -> str:
