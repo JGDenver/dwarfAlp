@@ -19,7 +19,11 @@ from .utils import alpaca_response, bind_request_context, resolve_parameter
 
 router = APIRouter(dependencies=[Depends(bind_request_context)])
 
-_MAX_MANUAL_AXIS_RATE = 4.0
+# Manual MoveAxis rates map onto the DWARF joystick: the session sends
+# rate / 30 as the joystick vector length, so 30 is a full push. The former
+# maximum of 4 reached only 13 % of the joystick range (DWARF mini,
+# 2026-12-01). The degrees-per-second scale itself is not measured.
+_MAX_MANUAL_AXIS_RATE = 30.0
 
 
 @dataclass

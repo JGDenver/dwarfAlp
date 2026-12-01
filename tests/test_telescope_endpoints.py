@@ -78,7 +78,7 @@ def test_axis_rates_endpoint_returns_ranges():
     rates = _value(resp)
     assert isinstance(rates, list)
     assert rates[0]["Minimum"] == 0.0
-    assert rates[0]["Maximum"] == 4.0
+    assert rates[0]["Maximum"] == 30.0
 
     resp = client.get("/api/v1/telescope/0/axisrates/2")
     assert resp.status_code == 200
@@ -90,7 +90,7 @@ def test_axis_rates_endpoint_returns_ranges():
     assert resp.status_code == 200
     rates = _value(resp)
     assert rates[0]["Minimum"] == 0.0
-    assert rates[0]["Maximum"] == 4.0
+    assert rates[0]["Maximum"] == 30.0
 
 
 def test_move_axis_updates_rates_in_simulation():
@@ -111,6 +111,21 @@ def test_move_axis_updates_rates_in_simulation():
         assert resp.status_code == 200
         assert _value(resp) is True
     finally:
+        _disconnect_telescope()
+
+
+def test_move_axis_accepts_the_full_joystick_rate():
+    # 30 is a full joystick push; the former maximum of 4 reached only 13 %.
+    _connect_telescope()
+    try:
+        resp = client.put("/api/v1/telescope/0/moveaxis", json={"Axis": 1, "Rate": -30.0})
+        assert resp.status_code == 200
+        assert resp.json()["ErrorNumber"] == 0
+
+        resp = client.put("/api/v1/telescope/0/moveaxis", json={"Axis": 1, "Rate": 30.5})
+        assert resp.status_code == 400
+    finally:
+        client.put("/api/v1/telescope/0/moveaxis", json={"Axis": 1, "Rate": 0.0})
         _disconnect_telescope()
 
 
@@ -139,7 +154,7 @@ def test_move_axis_rejects_invalid_input():
         resp = client.put("/api/v1/telescope/0/moveaxis", json={"Axis": 2, "Rate": 1.0})
         assert resp.status_code == 400
 
-        resp = client.put("/api/v1/telescope/0/moveaxis", json={"Axis": 0, "Rate": 6.0})
+        resp = client.put("/api/v1/telescope/0/moveaxis", json={"Axis": 0, "Rate": 31.0})
         assert resp.status_code == 400
     finally:
         _disconnect_telescope()
