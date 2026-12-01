@@ -275,6 +275,17 @@ def get_can_stop_exposure():
     return alpaca_response(value=get_active_device_profile().capture.supports_stop)
 
 
+@router.get("/canpulseguide")
+def get_can_pulse_guide():
+    # The DWARF has no guide port and accepts no guide pulses.
+    return alpaca_response(value=False)
+
+
+@router.get("/ispulseguiding")
+def get_is_pulse_guiding():
+    return alpaca_response(value=False)
+
+
 @router.get("/canasymmetricbin")
 def get_can_asymmetric_bin():
     return alpaca_response(value=False)

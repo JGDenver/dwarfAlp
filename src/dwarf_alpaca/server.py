@@ -73,7 +73,10 @@ class AccessLogMiddleware(BaseHTTPMiddleware):
         except Exception:
             duration_ms = (time.perf_counter() - start) * 1000.0
             self._logger.error(
-                "http.request.error",
+                "http.request.error method=%s path=%s duration_ms=%.0f",
+                request.method,
+                request.url.path,
+                duration_ms,
                 extra={
                     "method": request.method,
                     "path": request.url.path,
@@ -95,11 +98,22 @@ class AccessLogMiddleware(BaseHTTPMiddleware):
                 "duration_ms": duration_ms,
             }
             if status >= 500:
-                self._logger.error("http.request", extra=extra)
+                level = logging.ERROR
             elif status >= 400:
-                self._logger.warning("http.request", extra=extra)
+                level = logging.WARNING
             else:
-                self._logger.info("http.request", extra=extra)
+                level = logging.INFO
+            # The details go in the message too: plain log handlers (the console and
+            # the systemd journal) do not print ``extra`` fields.
+            self._logger.log(
+                level,
+                "http.request method=%s path=%s status_code=%s duration_ms=%.0f",
+                request.method,
+                request.url.path,
+                status,
+                duration_ms,
+                extra=extra,
+            )
         return response
 
 

@@ -1744,6 +1744,38 @@
         }
       }
     },
+    "/api/v1/camera/0/canpulseguide": {
+      "get": {
+        "summary": "Get Can Pulse Guide",
+        "operationId": "get_can_pulse_guide_api_v1_camera_0_canpulseguide_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/camera/0/ispulseguiding": {
+      "get": {
+        "summary": "Get Is Pulse Guiding",
+        "operationId": "get_is_pulse_guiding_api_v1_camera_0_ispulseguiding_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/camera/0/canasymmetricbin": {
       "get": {
         "summary": "Get Can Asymmetric Bin",

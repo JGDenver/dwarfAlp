@@ -28,3 +28,15 @@ def test_access_log_records_non_200(caplog):
         assert access_logs
         assert access_logs[0].levelno >= logging.WARNING
         assert "http.request" in access_logs[0].getMessage()
+        message = access_logs[0].getMessage()
+        assert "path=/api/v1/telescope/0/doesnotexist" in message
+        assert "status_code=404" in message
+
+
+def test_camera_reports_it_cannot_pulse_guide():
+    # PHD2's "On-camera" mount asks this; a 404 made it fail with a vague error.
+    with _build_client() as client:
+        for endpoint in ("canpulseguide", "ispulseguiding"):
+            response = client.get(f"/api/v1/camera/0/{endpoint}")
+            assert response.status_code == 200
+            assert response.json()["Value"] is False
