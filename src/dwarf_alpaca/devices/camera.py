@@ -804,7 +804,10 @@ async def start_exposure(
             session.camera_state.capture_phase = CapturePhase.FAILED
             session.camera_state.start_time = None
             session.camera_state.last_error = f"configuration:{exc}"
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            # Report an Alpaca InvalidValue (0x401) with HTTP 200, as for an out-of-range
+            # gain. An HTTP 422 reached NINA and PINS as an "Unexpected error" that
+            # buried the list of supported exposure times.
+            return alpaca_response(error_number=0x401, error_message=str(exc))
         raise
     return alpaca_response()
 

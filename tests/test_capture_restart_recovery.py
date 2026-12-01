@@ -174,3 +174,22 @@ def test_failed_exposure_reports_error_state_and_image_ready_error() -> None:
     assert client.put("/api/v1/camera/0/connected", data={"Connected": True}).json()["ErrorNumber"] == 0
     assert client.get("/api/v1/camera/0/camerastate").json()["Value"] == 0
     assert client.get("/api/v1/camera/0/imageready").json()["ErrorNumber"] == 0
+
+
+def test_unsupported_exposure_duration_is_an_alpaca_invalid_value(monkeypatch) -> None:
+    client = TestClient(build_app(Settings(force_simulation=True, dwarf_device_model="dwarfmini")))
+    assert client.put("/api/v1/camera/0/connected", data={"Connected": True}).json()["ErrorNumber"] == 0
+    session = asyncio.run(get_session())
+    message = "No exact firmware exposure value is available for requested duration 11s"
+
+    async def reject(*args, **kwargs):
+        raise CaptureConfigurationError(message)
+
+    monkeypatch.setattr(session, "camera_start_exposure", reject)
+    response = client.put(
+        "/api/v1/camera/0/startexposure", data={"Duration": 11, "Light": True}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ErrorNumber"] == 0x401
+    assert message in response.json()["ErrorMessage"]
