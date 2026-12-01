@@ -116,9 +116,10 @@ testing with PINS:
 - The first exposure takes about 15 s, even for 1 s, while the DWARF switches to its
   astronomy mode. Do not cancel it.
 - Only the exposure times the DWARF offers work; any other time is refused with the
-  list (see [device support](../user-guide/device-models.md)). In daylight the shortest
-  astronomy exposure, 1 s, saturates: every pixel reads 4095, which PINS shows as a
-  flat image.
+  list (see [device support](../user-guide/device-models.md); for the DWARF mini,
+  [exposure times and gain](../user-guide/dwarf-mini-camera.md)). In daylight 1 s
+  saturates: every pixel reads 4095, which PINS shows as a flat image. Use about
+  0.001 to 0.01 s instead.
 
 ## Logs and updates
 

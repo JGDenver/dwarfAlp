@@ -17,6 +17,7 @@ is the shortest project overview.
 
 - [Supported device models](user-guide/device-models.md)
 - [DWARF Draco guide](user-guide/draco.md)
+- [DWARF mini exposure times and gain](user-guide/dwarf-mini-camera.md)
 - [Configuration reference](user-guide/configuration.md)
 - [Wi-Fi and BLE provisioning](user-guide/provisioning.md)
 - [Capture behavior](user-guide/capture.md)

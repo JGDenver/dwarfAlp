@@ -34,7 +34,9 @@ the nearest step.
 | Draco SHO | Astro, HO, SO | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
 
 Shorter exposures (down to 1/10000 s) exist outside the astro mode. The DWARF mini
-also lists them in its astro mode, so dwarfAlp accepts them there.
+also lists them in its astro mode, so dwarfAlp accepts them there; see
+[DWARF mini exposure times and gain](dwarf-mini-camera.md) for the full list and the
+values to type.
 
 **Draco Standard and SHO Edition** are supported as separate profiles because only
 their filter wheels differ. The [Draco guide](draco.md) covers the extra Rotator and
