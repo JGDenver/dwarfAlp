@@ -1,5 +1,6 @@
 """The focuser reports the focus motor's current position, not the saved infinity focus."""
 
+import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
@@ -67,3 +68,45 @@ async def test_connect_falls_back_to_infinity_focus_without_a_snapshot_position(
     await session.focuser_connect()
 
     assert session.focuser_state.position == 600
+
+
+def _stepping_session(fail_calls: set[int]) -> tuple[DwarfSession, list[dict]]:
+    """A mini whose step commands move one step, except the listed (1-based) calls."""
+
+    session = _session()
+    calls: list[dict] = []
+
+    async def fake_send_and_check(module_id, command_id, request, **kwargs):
+        calls.append(kwargs)
+        if len(calls) in fail_calls:
+            raise asyncio.TimeoutError
+        session.focuser_state.position += 1
+        session._focus_update_event.set()
+
+    session._send_and_check = fake_send_and_check  # type: ignore[assignment]
+    return session, calls
+
+
+@pytest.mark.asyncio
+async def test_focus_move_survives_an_unanswered_step():
+    session, calls = _stepping_session(fail_calls={3})
+
+    await session.focuser_move(5, target=5)
+
+    assert session.focuser_state.position == 5
+    assert session.focuser_state.is_moving is False
+    assert len(calls) == 6
+    # A lost reply must not close the DWARF control connection.
+    assert all(call["close_ws_on_timeout"] is False for call in calls)
+    assert all(call["timeout"] <= 2.0 for call in calls)
+
+
+@pytest.mark.asyncio
+async def test_focus_move_fails_after_three_unanswered_steps_in_a_row():
+    session, _calls = _stepping_session(fail_calls={2, 3, 4})
+
+    with pytest.raises(asyncio.TimeoutError):
+        await session.focuser_move(5, target=5)
+
+    assert session.focuser_state.position == 1
+    assert session.focuser_state.is_moving is False

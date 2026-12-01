@@ -303,6 +303,10 @@ _MINI_CANONICAL_FILTER_LABELS = tuple(FALLBACK_FILTER_LABELS_MINI)
 
 _ASTRO_RAW_FOLDER_PREFIXES = tuple(f"{prefix}_" for prefix in ASTRO_RAW_DIR_PREFIXES)
 _MAX_JOYSTICK_SPEED = 30.0
+# Single-step focus: how long to wait for each step's reply, and how many
+# unanswered steps in a row end the move.
+_FOCUS_STEP_ACK_TIMEOUT_SECONDS = 2.0
+_FOCUS_STEP_MAX_MISSED = 3
 _MIN_JOYSTICK_SPEED = 0.1
 
 _GOTO_KIND_DSO = "dso"
@@ -8109,13 +8113,45 @@ class DwarfSession:
             if prefer_single_step:
                 request = ReqManualSingleStepFocus()
                 request.direction = command_direction
-                for _ in range(steps):
+                # A DWARF mini occasionally leaves one step command unanswered
+                # (five times in about 600 steps on 2026-12-01). Waiting the
+                # default 10 s and then failing the whole move, and closing the
+                # control connection, turned each lost reply into a failed move.
+                # Retry instead; the focus notifications say where the lens is.
+                missed = 0
+                commands_left = steps + _FOCUS_STEP_MAX_MISSED
+                while commands_left > 0:
+                    commands_left -= 1
                     self._focus_update_event.clear()
-                    await self._send_and_check(
-                        protocol_pb2.ModuleId.MODULE_FOCUS,
-                        protocol_pb2.DwarfCMD.CMD_FOCUS_MANUAL_SINGLE_STEP_FOCUS,
-                        request,
-                    )
+                    try:
+                        await self._send_and_check(
+                            protocol_pb2.ModuleId.MODULE_FOCUS,
+                            protocol_pb2.DwarfCMD.CMD_FOCUS_MANUAL_SINGLE_STEP_FOCUS,
+                            request,
+                            timeout=_FOCUS_STEP_ACK_TIMEOUT_SECONDS,
+                            suppress_timeout_warning=True,
+                            close_ws_on_timeout=False,
+                        )
+                    except asyncio.TimeoutError:
+                        missed += 1
+                        logger.warning(
+                            "dwarf.focus.step_unacknowledged",
+                            position=state.position,
+                            target=target,
+                            missed=missed,
+                        )
+                        if missed >= _FOCUS_STEP_MAX_MISSED:
+                            raise
+                        with contextlib.suppress(asyncio.TimeoutError):
+                            await asyncio.wait_for(self._focus_update_event.wait(), timeout=0.8)
+                        self._focus_update_event.clear()
+                        current = state.position
+                        if direction > 0 and current >= target:
+                            break
+                        if direction < 0 and current <= target:
+                            break
+                        continue
+                    missed = 0
                     try:
                         await asyncio.wait_for(self._focus_update_event.wait(), timeout=0.8)
                         received_update = True

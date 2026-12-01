@@ -17,7 +17,7 @@ async def test_focuser_move_positive_delta_uses_far_focus_direction():
 
     captured = []
 
-    async def fake_send_and_check(module_id, command_id, request):
+    async def fake_send_and_check(module_id, command_id, request, **_kwargs):
         captured.append(request.direction)
         session.focuser_state.position += 1
         session._focus_update_event.set()
@@ -39,7 +39,7 @@ async def test_focuser_move_negative_delta_uses_near_focus_direction():
 
     captured = []
 
-    async def fake_send_and_check(module_id, command_id, request):
+    async def fake_send_and_check(module_id, command_id, request, **_kwargs):
         captured.append(request.direction)
         session.focuser_state.position -= 1
         session._focus_update_event.set()
@@ -59,7 +59,7 @@ async def test_continuous_move_triggers_trim_on_overshoot():
     session.focuser_state.position = 0
     session._ensure_ws = AsyncMock()
 
-    async def fake_send_and_check(module_id, command_id, request):
+    async def fake_send_and_check(module_id, command_id, request, **_kwargs):
         if command_id == protocol_pb2.DwarfCMD.CMD_FOCUS_START_MANUAL_CONTINU_FOCUS:
             session.focuser_state.position = 620
             session.focuser_state.last_update = time.time()
