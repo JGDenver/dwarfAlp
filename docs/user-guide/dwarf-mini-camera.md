@@ -58,7 +58,7 @@ catalogue and work through dwarfAlp.
 | Below 0 or above 240 | Refused with an "invalid value" error |
 
 N.I.N.A. and PINS show gain as a range from 0 to 240. Gains 0 to 30 are below the
-DWARFLAB app's astro settings, which start at 40.
+DWARFLAB app's astro settings, which start at 40, but the mini applies them.
 
 ## What to expect
 
@@ -96,5 +96,5 @@ exposure is 180 s; stack many frames for deep-sky targets.
 ## Verification
 
 Checked on a DWARF mini through PINS on a Raspberry Pi 5 (2026-12-01): exposures of
-1 s, 0.001 s and 0.0008 s at gain 40 to 200, and the Astro and HO filters. Gains
-below 40 are listed by the mini but have not yet been tested with a frame.
+1 s, 0.05 s, 0.001 s and 0.0008 s, gains 0, 20 and 40 to 200, and the Astro and HO
+filters. The mini's FITS headers recorded the requested `EXPTIME` and `GAIN`.
