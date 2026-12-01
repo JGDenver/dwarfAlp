@@ -30,10 +30,29 @@ def test_discovery_payload_uses_mini_model_labels():
     assert all("DWARF mini" in device["DeviceName"] for device in payload["Devices"])
 
 
-def test_discovery_binds_to_advertised_lan_interface():
+def test_discovery_binds_to_advertised_lan_interface(monkeypatch):
+    monkeypatch.setattr("dwarf_alpaca.discovery.sys.platform", "win32")
     settings = Settings(
         discovery_interface="0.0.0.0",
         http_advertise_host="192.168.1.42",
     )
 
     assert _resolve_discovery_interface(settings) == "192.168.1.42"
+
+
+def test_discovery_binds_to_wildcard_off_windows(monkeypatch):
+    # Linux only delivers broadcast discovery requests to wildcard-bound sockets.
+    monkeypatch.setattr("dwarf_alpaca.discovery.sys.platform", "linux")
+    settings = Settings(
+        discovery_interface="0.0.0.0",
+        http_advertise_host="192.168.1.42",
+    )
+
+    assert _resolve_discovery_interface(settings) == "0.0.0.0"
+
+
+def test_explicit_discovery_interface_is_kept_off_windows(monkeypatch):
+    monkeypatch.setattr("dwarf_alpaca.discovery.sys.platform", "linux")
+    settings = Settings(discovery_interface="10.0.0.5")
+
+    assert _resolve_discovery_interface(settings) == "10.0.0.5"

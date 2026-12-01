@@ -1,0 +1,26 @@
+# dwarfAlp settings for a Raspberry Pi running beside PINS / N.I.N.A.
+# The installer copies this file to ~/.config/dwarfalp/settings.yaml.
+# Edit that copy, then restart the service:  sudo systemctl restart dwarfalp
+# Every field is documented in docs/user-guide/configuration.md.
+
+# dwarf2, dwarf3, dwarfmini, draco or dracosho
+dwarf_device_model: dwarfmini
+
+# The DWARF's address. 192.168.88.1 when the Pi is joined to the DWARF's own
+# Wi-Fi hotspot; otherwise the address your router gave the DWARF.
+dwarf_ap_ip: 192.168.88.1
+
+# Observing site, needed for calibration and GoTo. Decimal degrees,
+# north and east positive. Uncomment and fill in.
+# site_latitude: 52.52
+# site_longitude: 13.405
+# timezone_name: Europe/Berlin
+
+# Alpaca server. The defaults let PINS on this Pi and N.I.N.A. elsewhere on
+# the network both connect. Use 127.0.0.1 to allow only this Pi.
+# http_host: 0.0.0.0
+# http_port: 11111
+
+# Address shown in Alpaca discovery replies. Leave unset to detect it; set it
+# to the Pi's LAN address if discovery lists 0.0.0.0 (a Pi without internet).
+# http_advertise_host: 192.168.1.20

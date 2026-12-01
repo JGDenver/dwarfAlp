@@ -52,11 +52,22 @@ def _angular_distance_degrees(
 
 
 def _default_nina_catalog() -> Path | None:
+    # Windows NINA uses %LOCALAPPDATA%. .NET maps the same folder to
+    # $XDG_DATA_HOME (default ~/.local/share) on Linux, where Linux ports of
+    # NINA such as PINS run.
+    candidates: list[Path] = []
     local_app_data = os.environ.get("LOCALAPPDATA")
-    if not local_app_data:
-        return None
-    path = Path(local_app_data) / "NINA" / "NINA.sqlite"
-    return path if path.is_file() else None
+    if local_app_data:
+        candidates.append(Path(local_app_data))
+    xdg_data_home = os.environ.get("XDG_DATA_HOME")
+    if xdg_data_home:
+        candidates.append(Path(xdg_data_home))
+    candidates.append(Path.home() / ".local" / "share")
+    for base in candidates:
+        path = base / "NINA" / "NINA.sqlite"
+        if path.is_file():
+            return path
+    return None
 
 
 def resolve_nina_target_name(

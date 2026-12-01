@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import socket
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -112,6 +113,12 @@ def _resolve_discovery_interface(settings: Settings) -> str:
     configured = settings.discovery_interface.strip()
     if configured not in {"", "0.0.0.0", "::"}:
         return configured
+    if not sys.platform.startswith("win"):
+        # On Linux and macOS a UDP socket bound to a unicast address never
+        # receives broadcast datagrams, and Alpaca discovery requests are
+        # broadcasts. Windows delivers them either way, so it keeps binding to
+        # the advertised LAN interface.
+        return "0.0.0.0"
     return _resolve_advertised_host(settings)
 
 

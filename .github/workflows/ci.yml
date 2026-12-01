@@ -52,3 +52,47 @@ jobs:
 
       - name: Verify generated API documentation is current
         run: git diff --exit-code -- docs/site
+
+  linux-arm64-headless:
+    # Mirrors the Raspberry Pi install: 64-bit ARM Linux, Python 3.13 (as in
+    # Raspberry Pi OS Trixie), and no PySide6 GUI.
+    runs-on: ubuntu-24.04-arm
+    env:
+      NO_GUI: >-
+        --no-install-package pyside6
+        --no-install-package pyside6-essentials
+        --no-install-package pyside6-addons
+        --no-install-package shiboken6
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          enable-cache: true
+          prune-cache: true
+
+      - name: Install locked dependencies without the GUI
+        run: uv sync --extra development --locked $NO_GUI
+
+      # tests/conftest.py skips the test modules that import PySide6.
+      - name: Run automated tests that do not need the GUI
+        run: .venv/bin/pytest -p no:cacheprovider
+
+      - name: Smoke-test the headless server
+        run: |
+          printf 'force_simulation: true\ndwarf_device_model: dwarfmini\n' > smoke.yaml
+          .venv/bin/dwarf-alpaca serve --config smoke.yaml &
+          server_pid=$!
+          for _ in $(seq 30); do
+            curl -fsS http://127.0.0.1:11111/management/v1/configureddevices && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:11111/management/v1/configureddevices | grep -q '"FilterWheel"'
+          kill "$server_pid"

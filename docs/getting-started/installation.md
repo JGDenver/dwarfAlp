@@ -41,6 +41,11 @@ Use `uv run dwarf-alpaca --help` for the command-line server and provisioning to
 Contributors should use the [development setup](../development/setup.md), which also
 installs lint, test, protobuf, and packaging dependencies.
 
+## Raspberry Pi
+
+For a headless install on Raspberry Pi OS (Trixie, 64-bit) that runs as a systemd
+service, follow the [Raspberry Pi guide](raspberry-pi.md).
+
 ## Update or uninstall
 
 To update a packaged installation, stop the server, download the newer executable,

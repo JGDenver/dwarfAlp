@@ -1,0 +1,19 @@
+[Unit]
+Description=dwarfAlp ASCOM Alpaca bridge for DWARFLAB telescopes
+Documentation=https://github.com/acocalypso/dwarfAlp
+Wants=network-online.target
+After=network-online.target bluetooth.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@REPO_DIR@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@REPO_DIR@/.venv/bin/dwarf-alpaca serve --config @CONFIG@
+Restart=on-failure
+RestartSec=10
+# Allow a capture in progress to be aborted cleanly.
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

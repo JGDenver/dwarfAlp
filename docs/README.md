@@ -8,6 +8,7 @@ is the shortest project overview.
 - [Install dwarfAlp](getting-started/installation.md)
 - [Complete the first run](getting-started/first-run.md)
 - [Use the Windows Control Center](getting-started/windows-gui.md)
+- [Run headless on a Raspberry Pi](getting-started/raspberry-pi.md)
 - [Test without hardware](getting-started/simulation.md)
 - [Connect NINA](user-guide/nina.md)
 - [Solve a problem](user-guide/troubleshooting.md)

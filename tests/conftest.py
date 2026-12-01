@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
+from pathlib import Path
 
 import pytest
 
 from dwarf_alpaca.config.settings import Settings
+
+# Headless installs (such as the Raspberry Pi service) leave out the Qt GUI, so the
+# test modules that import PySide6 cannot be collected there.
+collect_ignore: list[str] = []
+if importlib.util.find_spec("PySide6") is None:
+    collect_ignore = sorted(
+        path.name
+        for path in Path(__file__).parent.glob("test_*.py")
+        if "PySide6" in path.read_text(encoding="utf-8")
+    )
 
 
 @pytest.fixture(autouse=True)

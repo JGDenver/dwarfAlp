@@ -1,7 +1,11 @@
 import sqlite3
 from pathlib import Path
 
-from dwarf_alpaca.astronomy.target_names import _precess_j2000, resolve_nina_target_name
+from dwarf_alpaca.astronomy.target_names import (
+    _default_nina_catalog,
+    _precess_j2000,
+    resolve_nina_target_name,
+)
 
 
 def _make_catalog(path: Path) -> None:
@@ -33,3 +37,20 @@ def test_does_not_label_unmatched_coordinates(tmp_path: Path):
     _make_catalog(catalog)
 
     assert resolve_nina_target_name(1.0, 45.0, catalog_path=catalog) is None
+
+
+def test_finds_catalog_in_xdg_data_home(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    (tmp_path / "NINA").mkdir()
+    _make_catalog(tmp_path / "NINA" / "NINA.sqlite")
+
+    assert _default_nina_catalog() == tmp_path / "NINA" / "NINA.sqlite"
+
+
+def test_no_catalog_returns_none(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    assert _default_nina_catalog() is None

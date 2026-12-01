@@ -47,6 +47,7 @@ See [device support](docs/user-guide/device-models.md) for details.
 - Windows Control Center with model, address, location, and server settings
 - Wi-Fi onboarding through BLE provisioning
 - Simulation mode for setup without hardware
+- Headless [Raspberry Pi service](docs/getting-started/raspberry-pi.md) for PINS / Touch 'N' Stars or remote N.I.N.A.
 - Structured logs and a generated API/protocol reference
 
 ## Quick start
