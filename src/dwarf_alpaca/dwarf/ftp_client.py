@@ -262,7 +262,13 @@ class DwarfFtpClient:
                     # exposure an ASCOM client asked for.
                     if lower.endswith(_UNFUSED_DCG_SUFFIXES):
                         continue
-                    timestamp = self._fetch_timestamp(ftp, name)
+                    # Frame names carry their capture time. Asking the DWARF for
+                    # each file's MDTM instead cost one round trip per frame: with
+                    # 452 frames in the scanned folders a poll took 10 s on a
+                    # DWARF mini, longer than NINA waits for a short exposure.
+                    timestamp = self._embedded_capture_timestamp(name)
+                    if timestamp is None:
+                        timestamp = self._fetch_timestamp(ftp, name)
                     path = f"{full_dir.rstrip('/')}/{name}"
                     entries.append(
                         FtpPhotoEntry(directory=full_dir, name=name, timestamp=timestamp, path=path)

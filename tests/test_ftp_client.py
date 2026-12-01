@@ -55,3 +55,55 @@ def test_current_capture_accepts_recent_embedded_frame_time():
     )
 
     assert DwarfFtpClient._is_current_capture(entry, requested_at)
+
+
+class _FakeFtp:
+    """Just enough of ftplib.FTP to walk /Astronomy and count MDTM requests."""
+
+    def __init__(self, tree: dict[str, list[str]]):
+        self.tree = tree
+        self.cwd_path = "/"
+        self.mdtm_requests: list[str] = []
+
+    def pwd(self) -> str:
+        return self.cwd_path
+
+    def cwd(self, path: str) -> None:
+        from ftplib import error_perm
+
+        if path != "/" and path not in self.tree:
+            raise error_perm("550 not found")
+        self.cwd_path = path
+
+    def nlst(self) -> list[str]:
+        return list(self.tree.get(self.cwd_path, []))
+
+    def sendcmd(self, command: str) -> str:
+        self.mdtm_requests.append(command)
+        return "213 20261201214943"
+
+
+def test_astro_scan_reads_frame_times_from_names_without_mdtm():
+    folder = "DWARF_RAW_TELE_EXP_0.001_GAIN_40_2026-12-01-14-49-37-384"
+    ftp = _FakeFtp(
+        {
+            "/Astronomy": [folder],
+            f"/Astronomy/{folder}": [
+                "0.001s40_Astro_20261201-144943280_37C.fits",
+                "0.001s40_Astro_20261201-144943730_37C.fits",
+                "untimed.fits",
+            ],
+        }
+    )
+
+    entries = DwarfFtpClient(host="dwarf")._collect_astro_entries(ftp)
+
+    assert {entry.name for entry in entries} == {
+        "0.001s40_Astro_20261201-144943280_37C.fits",
+        "0.001s40_Astro_20261201-144943730_37C.fits",
+        "untimed.fits",
+    }
+    # Only the frame without a time in its name needs an MDTM round trip.
+    assert ftp.mdtm_requests == ["MDTM untimed.fits"]
+    timed = next(entry for entry in entries if entry.name.endswith("943730_37C.fits"))
+    assert timed.timestamp == DwarfFtpClient._embedded_capture_timestamp(timed.name)
