@@ -29,7 +29,7 @@ the nearest step.
 | --- | --- | --- | --- |
 | DWARF 2 | none (the app lists VIS, Astro) | 1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 15 | 40–240, steps of 10 |
 | DWARF 3 | VIS, Astro, HO | 1 … 15, 30, 45, 60, 90, 120 | 40–240, steps of 10 |
-| DWARF mini | Astro, HO | 1/10000 … 1/3, 0.4, 0.5, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 15, 30, 45, 60, 90, 120, 180 (reported by a mini, 2026-12-01) | 40–240, steps of 10 |
+| DWARF mini | Astro, HO | 1/10000 … 1/3, 0.4, 0.5, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 15, 30, 45, 60, 90, 120, 180 (reported by a mini, 2026-12-01) | 0, 2, 5, 10–240 in steps of 10; 40 until a client sets one |
 | Draco Standard | Astro, HO | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
 | Draco SHO | Astro, HO, SO | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
 

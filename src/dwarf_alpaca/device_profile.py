@@ -25,6 +25,16 @@ class CameraProfile:
     full_well_capacity_e: tuple[float, ...]
     raw_format: str
     bayer_pattern: str
+    # Gain used until a client sets one; None means min_gain_db.
+    default_gain_db: float | None = None
+
+    @property
+    def initial_gain(self) -> int:
+        """The gain a capture uses before a client chooses one."""
+
+        if self.default_gain_db is None:
+            return int(self.min_gain_db)
+        return int(self.default_gain_db)
 
 
 @dataclass(frozen=True)
@@ -169,7 +179,9 @@ _DWARFMINI = DeviceProfile(
         ad_converter_bits=12,
         max_binning=1,
         pixel_size_um=2.9,
-        min_gain_db=40.0,
+        # The mini's astronomy catalogue offers gain 0, 2, 5, 10 ... 240 (checked
+        # 2026-12-01); the app's astro settings start at 40, which stays the default.
+        min_gain_db=0.0,
         max_gain_db=240.0,
         # The mini's astronomy parameter catalogue (getParamAndSetting, mode 2) lists
         # 1/10000 s to 180 s; the app's quick presets start at 1 s.
@@ -179,6 +191,7 @@ _DWARFMINI = DeviceProfile(
         full_well_capacity_e=(11270.0,),
         raw_format="SRGGB12",
         bayer_pattern="RGGB",
+        default_gain_db=40.0,
     ),
     protocol=ProtocolProfile(
         family="v3",

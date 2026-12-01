@@ -68,6 +68,13 @@ def test_mini_camera_limits_match_hardware_reported_astro_presets():
     # The mini's astronomy catalogue offers 1/10000 s upwards (checked 2026-12-01).
     assert camera.min_exposure_s == 0.0001
     assert camera.max_exposure_s == 180.0
-    assert camera.min_gain_db == 40.0
+    # The mini's catalogue offers gain 0 upwards; 40 stays the default.
+    assert camera.min_gain_db == 0.0
+    assert camera.initial_gain == 40
     assert camera.max_gain_db == 240.0
     assert camera.max_binning == 1
+
+
+def test_models_without_a_default_gain_start_at_their_minimum():
+    assert get_device_profile("dwarf3").camera.initial_gain == 40
+    assert get_device_profile("draco").camera.initial_gain == 0

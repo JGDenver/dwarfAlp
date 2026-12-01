@@ -1865,3 +1865,20 @@ async def test_mini_accepts_sub_second_astro_exposures_from_the_catalogue():
     with pytest.raises(CaptureConfigurationError) as longer:
         await session._resolve_v3_astro_controls(11.0, 40)
     assert "supported: 1, 1.3)" in str(longer.value)
+
+
+@pytest.mark.asyncio
+async def test_mini_low_gains_round_to_the_catalogue_steps():
+    # A DWARF mini's catalogue (2026-12-01): 0, 2, 5, then 10 to 240 in steps of 10.
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarfmini"))
+    session.simulation = False
+    session._v3_astro_param_catalog = {
+        "cameraParams": [{"cameraId": 0, "specialParams": {
+            "exp": {"paramId": 0x201000000000001, "values": [{"name": "1", "value": 120}]},
+            "gain": {"paramId": 0x201000000000002, "values": [0, 2, 5, *range(10, 250, 10)]},
+        }}]
+    }
+
+    for requested, applied in ((0, 0), (2, 2), (4, 5), (7, 5), (8, 10), (30, 30)):
+        *_ignored, gain = await session._resolve_v3_astro_controls(1.0, requested)
+        assert gain == applied, requested

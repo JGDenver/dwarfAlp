@@ -1657,7 +1657,7 @@ class DwarfSession:
         try:
             requested_gain = state.requested_gain
             if requested_gain is None:
-                requested_gain = int(self.profile.camera.min_gain_db)
+                requested_gain = self.profile.camera.initial_gain
             await self._apply_v3_capture_runtime_parameters(
                 state.duration,
                 int(requested_gain),
@@ -4099,7 +4099,7 @@ class DwarfSession:
                 try:
                     requested_gain = state.requested_gain
                     if requested_gain is None:
-                        requested_gain = int(self.profile.camera.min_gain_db)
+                        requested_gain = self.profile.camera.initial_gain
                     await self._apply_v3_capture_runtime_parameters(
                         duration,
                         int(requested_gain),
@@ -4288,7 +4288,7 @@ class DwarfSession:
             )
         requested_gain = self.camera_state.requested_gain
         if requested_gain is None:
-            requested_gain = int(camera.min_gain_db)
+            requested_gain = camera.initial_gain
         requested_gain = int(requested_gain)
         if requested_gain < camera.min_gain_db or requested_gain > camera.max_gain_db:
             raise CaptureConfigurationError(
@@ -4601,7 +4601,7 @@ class DwarfSession:
         if self._uses_v3_protocol():
             requested_gain = state.requested_gain
             if requested_gain is None:
-                requested_gain = int(self.profile.camera.min_gain_db)
+                requested_gain = self.profile.camera.initial_gain
             await self._resolve_v3_astro_controls(duration, int(requested_gain))
             state.applied_duration = duration
             return
@@ -5615,7 +5615,7 @@ class DwarfSession:
             frames = max(1, int(frames))
             requested_gain = self.camera_state.requested_gain
             if requested_gain is None:
-                requested_gain = int(self.profile.camera.min_gain_db)
+                requested_gain = self.profile.camera.initial_gain
             # Probe live exposure/gain support before touching the persisted
             # quick set. Mini firmware can reject 16700 with code -1 and must
             # use the complete 11041 tuple instead. Firmware which accepts the

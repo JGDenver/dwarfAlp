@@ -57,6 +57,7 @@ class SensorProfile:
     bayer_pattern: str
     read_noise_range_e: tuple[float, float] | None = None
     peak_qe: float | None = None
+    default_gain_db: float | None = None
 
 
 IMX678_PROFILE = SensorProfile(
@@ -98,6 +99,8 @@ class CameraState:
     pixel_size_y: float = IMX678_PROFILE.pixel_size_um
     has_shutter: bool = True
     gain: int = 0
+    # The sensor whose default gain ``gain`` was last initialised from.
+    gain_profile: str | None = None
     gain_min: int = 0
     gain_max: int = int(IMX678_PROFILE.max_gain_db)
     offset: int = 0
@@ -139,6 +142,7 @@ def _active_sensor_profile() -> SensorProfile:
         full_well_capacity_e=list(camera.full_well_capacity_e),
         raw_format=camera.raw_format,
         bayer_pattern=camera.bayer_pattern,
+        default_gain_db=float(camera.initial_gain),
     )
 
 
@@ -162,6 +166,12 @@ def _sync_state_to_profile() -> SensorProfile:
     if used_full_height or state.subframe_height > state.sensor_height or state.subframe_height <= 0:
         state.subframe_start_y = 0
         state.subframe_height = state.sensor_height
+    if state.gain_profile != profile.name:
+        # Start at the model's default gain, not its minimum: the DWARF mini
+        # accepts gain 0 but captures at 40 unless a client asks otherwise.
+        state.gain_profile = profile.name
+        if profile.default_gain_db is not None:
+            state.gain = int(profile.default_gain_db)
     state.gain = max(state.gain_min, min(state.gain, state.gain_max))
     return profile
 
