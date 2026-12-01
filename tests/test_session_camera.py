@@ -1835,3 +1835,33 @@ async def test_gain_between_dwarf_steps_uses_the_nearest_value():
     assert gain == 60
     *_ignored, gain = await session._resolve_v3_astro_controls(10.0, 245)
     assert gain == 240
+
+
+@pytest.mark.asyncio
+async def test_mini_accepts_sub_second_astro_exposures_from_the_catalogue():
+    # A DWARF mini's astronomy catalogue (2026-12-01) lists 1/10000 s upwards.
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarfmini"))
+    session.simulation = False
+    session._v3_astro_param_catalog = {
+        "cameraParams": [{"cameraId": 0, "specialParams": {
+            "exp": {"paramId": 0x201000000000001, "values": [
+                {"name": "1/1000", "value": 30},
+                {"name": "0.5", "value": 117},
+                {"name": "1", "value": 120},
+                {"name": "1.3", "value": 121},
+            ]},
+            "gain": {"paramId": 0x201000000000002, "values": list(range(40, 250, 10))},
+        }}]
+    }
+
+    _param, index, *_ignored = await session._resolve_v3_astro_controls(0.001, 40)
+    assert index == 30
+    _param, index, *_ignored = await session._resolve_v3_astro_controls(0.5, 40)
+    assert index == 117
+
+    with pytest.raises(CaptureConfigurationError) as sub_second:
+        await session._resolve_v3_astro_controls(0.3, 40)
+    assert "supported: 1/1000, 0.5)" in str(sub_second.value)
+    with pytest.raises(CaptureConfigurationError) as longer:
+        await session._resolve_v3_astro_controls(11.0, 40)
+    assert "supported: 1, 1.3)" in str(longer.value)

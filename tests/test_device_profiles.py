@@ -65,7 +65,8 @@ def test_capture_capabilities_report_distinct_stop_and_abort():
 def test_mini_camera_limits_match_hardware_reported_astro_presets():
     camera = get_device_profile("dwarfmini").camera
 
-    assert camera.min_exposure_s == 1.0
+    # The mini's astronomy catalogue offers 1/10000 s upwards (checked 2026-12-01).
+    assert camera.min_exposure_s == 0.0001
     assert camera.max_exposure_s == 180.0
     assert camera.min_gain_db == 40.0
     assert camera.max_gain_db == 240.0

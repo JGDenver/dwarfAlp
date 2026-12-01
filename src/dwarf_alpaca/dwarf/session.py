@@ -4367,7 +4367,11 @@ class DwarfSession:
             None,
         )
         if match is None:
-            supported = ", ".join(choice[2] for choice in choices if choice[0] >= 1.0)
+            # List the sub-second values for a sub-second request; otherwise only
+            # 1 s and longer, to keep the message short.
+            supported = ", ".join(
+                choice[2] for choice in choices if (choice[0] >= 1.0) == (duration >= 1.0)
+            )
             raise CaptureConfigurationError(
                 f"No exact firmware exposure value is available for requested duration {duration:g}s"
                 + (f" (supported: {supported})" if supported else "")

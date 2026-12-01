@@ -171,7 +171,9 @@ _DWARFMINI = DeviceProfile(
         pixel_size_um=2.9,
         min_gain_db=40.0,
         max_gain_db=240.0,
-        min_exposure_s=1.0,
+        # The mini's astronomy parameter catalogue (getParamAndSetting, mode 2) lists
+        # 1/10000 s to 180 s; the app's quick presets start at 1 s.
+        min_exposure_s=0.0001,
         max_exposure_s=180.0,
         electrons_per_adu=(2.75,),
         full_well_capacity_e=(11270.0,),
