@@ -2916,6 +2916,41 @@ class DwarfSession:
                 speed=speed,
             )
 
+    async def telescope_guide_vector(self, rate_x: float, rate_y: float) -> None:
+        """Start a slow joystick move for guide pulses, or stop it when both rates are zero.
+
+        Rates use the MoveAxis scale (rate / 30 is the joystick vector length).
+        Unlike a manual move, no minimum speed applies and a capture in progress
+        is left running.
+        """
+
+        if self.simulation:
+            return
+        await self._ensure_ws()
+        rate_x *= self._axis_direction_polarity.get(0, 1)
+        rate_y *= self._axis_direction_polarity.get(1, 1)
+        magnitude = math.hypot(rate_x, rate_y)
+        if magnitude < 1e-9:
+            if self._joystick_active:
+                await self._send_joystick_stop()
+            return
+
+        request = ReqMotorServiceJoystick()
+        angle = math.degrees(math.atan2(rate_y, rate_x))
+        request.vector_angle = angle + 360.0 if angle < 0.0 else angle
+        request.vector_length = min(1.0, magnitude / _MAX_JOYSTICK_SPEED)
+        await self._send_and_check(
+            protocol_pb2.ModuleId.MODULE_MOTOR,
+            protocol_pb2.DwarfCMD.CMD_STEP_MOTOR_SERVICE_JOYSTICK,
+            request,
+        )
+        self._joystick_active = True
+        logger.info(
+            "dwarf.telescope.guide_vector",
+            vector_angle=request.vector_angle,
+            vector_length=request.vector_length,
+        )
+
     async def _send_joystick_stop(self) -> None:
         request = ReqMotorServiceJoystickStop()
         try:

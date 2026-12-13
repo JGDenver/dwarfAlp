@@ -19,6 +19,7 @@ is the shortest project overview.
 - [DWARF Draco guide](user-guide/draco.md)
 - [DWARF mini exposure times and gain](user-guide/dwarf-mini-camera.md)
 - [Wide camera as Alpaca camera 1](user-guide/wide-camera.md)
+- [Guide pulses](user-guide/pulse-guiding.md)
 - [Configuration reference](user-guide/configuration.md)
 - [Wi-Fi and BLE provisioning](user-guide/provisioning.md)
 - [Capture behavior](user-guide/capture.md)

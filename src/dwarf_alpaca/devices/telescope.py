@@ -270,19 +270,149 @@ def get_declination_rate():
     return alpaca_response(value=state.declination_rate)
 
 
+async def _guide_rate(fallback: float) -> float:
+    settings = (await get_session()).settings
+    if not settings.pulse_guide_enabled:
+        return fallback
+    return abs(settings.pulse_guide_joystick_rate) * _DEG_PER_SECOND_PER_RATE_UNIT
+
+
 @router.get("/guideratedeclination")
-def get_guide_rate_declination():
-    return alpaca_response(value=state.guide_rate_dec)
+async def get_guide_rate_declination():
+    return alpaca_response(value=await _guide_rate(state.guide_rate_dec))
 
 
 @router.get("/guideraterightascension")
-def get_guide_rate_right_ascension():
-    return alpaca_response(value=state.guide_rate_ra)
+async def get_guide_rate_right_ascension():
+    return alpaca_response(value=await _guide_rate(state.guide_rate_ra))
 
 
 @router.get("/ispulseguiding")
 def get_is_pulse_guiding():
-    return alpaca_response(value=False)
+    return alpaca_response(value=_pulse_guiding())
+
+
+# Guide pulses. The DWARF has no guide command, so a pulse is a slow joystick
+# move that is stopped after the requested time. Measured on a DWARF mini
+# (2026-12-12): the motors follow the joystick down to a vector length of about
+# 0.0003 (12 arcsec/s), speed is close to proportional to vector length, and one
+# MoveAxis rate unit is about 0.48 deg/s.
+_DEG_PER_SECOND_PER_RATE_UNIT = 0.48
+_NOT_IMPLEMENTED = 0x400
+_INVALID_VALUE = 0x401
+_INVALID_OPERATION = 0x40B
+_MAX_PULSE_MS = 10_000
+# ASCOM GuideDirections: 0 north, 1 south, 2 east, 3 west -> (axis, sign).
+_GUIDE_DIRECTIONS = {0: (1, 1.0), 1: (1, -1.0), 2: (0, 1.0), 3: (0, -1.0)}
+_pulse_rates: dict[int, float] = {0: 0.0, 1: 0.0}
+_pulse_ends: dict[int, float] = {0: 0.0, 1: 0.0}
+_pulse_task: asyncio.Task[None] | None = None
+_pulse_changed: asyncio.Event | None = None
+
+
+def _pulse_guiding() -> bool:
+    return any(rate != 0.0 for rate in _pulse_rates.values())
+
+
+async def _run_pulses() -> None:
+    """Stop each axis when its pulse ends; the joystick stops when both have."""
+
+    global _pulse_changed
+    session = await get_session()
+    # Created here so it belongs to the event loop this task runs on.
+    changed = _pulse_changed = asyncio.Event()
+    try:
+        while _pulse_guiding():
+            now = time.monotonic()
+            pending = [end for axis, end in _pulse_ends.items() if _pulse_rates[axis] != 0.0]
+            delay = min(pending) - now
+            if delay > 0:
+                # A new pulse sets the event, so its (possibly earlier) end is seen.
+                changed.clear()
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(changed.wait(), timeout=delay)
+                now = time.monotonic()
+                if not any(
+                    _pulse_rates[axis] != 0.0 and _pulse_ends[axis] <= now for axis in (0, 1)
+                ):
+                    continue
+            for axis in (0, 1):
+                if _pulse_rates[axis] != 0.0 and _pulse_ends[axis] <= now:
+                    _pulse_rates[axis] = 0.0
+            await session.telescope_guide_vector(_pulse_rates[0], _pulse_rates[1])
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # pragma: no cover - hardware dependent
+        logger.warning("telescope.pulse_guide.stop_failed", error=str(exc))
+        _pulse_rates[0] = _pulse_rates[1] = 0.0
+        # The mount must not keep moving: ask once more for a stop.
+        with contextlib.suppress(Exception):
+            await session.telescope_guide_vector(0.0, 0.0)
+
+
+async def cancel_pulse_guide() -> None:
+    """End any guide pulse now (abort, disconnect, or a manual move taking over)."""
+
+    global _pulse_task
+    task, _pulse_task = _pulse_task, None
+    if task is not None and not task.done():
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+    if _pulse_guiding():
+        _pulse_rates[0] = _pulse_rates[1] = 0.0
+        session = await get_session()
+        with contextlib.suppress(Exception):
+            await session.telescope_guide_vector(0.0, 0.0)
+
+
+@router.put("/pulseguide")
+async def pulse_guide(
+    request: Request,
+    Direction_query: int | None = Query(None, alias="Direction"),
+    Duration_query: int | None = Query(None, alias="Duration"),
+):
+    global _pulse_task
+    session = await get_session()
+    if not session.settings.pulse_guide_enabled:
+        return alpaca_response(
+            error_number=_NOT_IMPLEMENTED,
+            error_message="PulseGuide is not enabled (pulse_guide_enabled)",
+        )
+    if not state.connected:
+        raise HTTPException(status_code=400, detail="Telescope not connected")
+    direction = await resolve_parameter(request, "Direction", int, Direction_query)
+    duration_ms = await resolve_parameter(request, "Duration", int, Duration_query)
+    if direction not in _GUIDE_DIRECTIONS:
+        return alpaca_response(error_number=_INVALID_VALUE, error_message="Invalid Direction")
+    if not 0 <= duration_ms <= _MAX_PULSE_MS:
+        return alpaca_response(
+            error_number=_INVALID_VALUE,
+            error_message=f"Duration must be between 0 and {_MAX_PULSE_MS} ms",
+        )
+    if state.slewing:
+        return alpaca_response(
+            error_number=_INVALID_OPERATION, error_message="Cannot pulse guide while slewing"
+        )
+
+    axis, sign = _GUIDE_DIRECTIONS[direction]
+    rate = sign * abs(session.settings.pulse_guide_joystick_rate) if duration_ms > 0 else 0.0
+    try:
+        vector = {**_pulse_rates, axis: rate}
+        await session.telescope_guide_vector(vector[0], vector[1])
+    except DwarfCommandError as exc:
+        return alpaca_response(
+            error_number=_INVALID_OPERATION,
+            error_message=f"The DWARF refused the guide move (code {exc.code})",
+        )
+    _pulse_rates[axis] = rate
+    _pulse_ends[axis] = time.monotonic() + duration_ms / 1000.0
+    if _pulse_guiding() and (_pulse_task is None or _pulse_task.done()):
+        _pulse_task = asyncio.create_task(_run_pulses())
+    elif _pulse_changed is not None:
+        _pulse_changed.set()
+    logger.info("telescope.pulse_guide", direction=direction, duration_ms=duration_ms)
+    return alpaca_response()
 
 
 @router.get("/rightascensionrate")
@@ -350,7 +480,9 @@ def get_aperture_diameter():
 
 @router.get("/driverinfo")
 def get_driver_info():
-    return alpaca_response(value=f"{get_active_device_profile().display_name} Alpaca telescope driver")
+    return alpaca_response(
+        value=f"{get_active_device_profile().display_name} Alpaca telescope driver"
+    )
 
 
 @router.get("/doesrefraction")
@@ -494,6 +626,7 @@ async def slew_to_coordinates_async(
 @router.put("/abortslew")
 async def abort_slew():
     session = await get_session()
+    await cancel_pulse_guide()
     # Cancel the pending slew first: one still waiting for the DWARF to close
     # a capture session must never start once NINA has aborted it.
     if state.slew_task and not state.slew_task.done():
@@ -551,8 +684,8 @@ def get_can_find_home():
 
 
 @router.get("/canpulseguide")
-def get_can_pulseguide():
-    return alpaca_response(value=False)
+async def get_can_pulseguide():
+    return alpaca_response(value=bool((await get_session()).settings.pulse_guide_enabled))
 
 
 @router.get("/cansetdeclinationrate")

@@ -51,5 +51,5 @@ to watching for large drift, not to fine guiding of the telephoto camera.
 - Exposure time and gain of the stream are chosen by the DWARF and cannot be set.
 - The image is compressed 8-bit video, not raw sensor data.
 - Decoding the stream uses CPU for as long as the camera is connected.
-- The DWARF takes no guide pulses, so a guider can watch this camera but cannot correct
-  the mount through dwarfAlp.
+- A guider can only correct the mount when [guide pulses](pulse-guiding.md) are turned
+  on; the DWARF itself has no guide command.

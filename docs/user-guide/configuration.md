@@ -97,6 +97,7 @@ the authoritative source.
 | `dwarf_ws_port` / `dwarf_rtsp_port` / `dwarf_ftp_port` | Control/video/file ports | `9900` / `554` / `21` | `9900` |
 | `network_mode` | Connection-mode label | `ap` | `sta` |
 | `wide_camera_enabled` | Offer the wide-angle camera as Alpaca camera 1 (see [wide camera](wide-camera.md)) | `false` | `true` |
+| `pulse_guide_enabled` / `pulse_guide_joystick_rate` | Accept guide pulses as slow joystick moves / their speed (see [guide pulses](pulse-guiding.md)) | `false` / `0.03` | `true` |
 | `timezone_name` | Observer IANA time zone | unset | `Europe/Berlin` |
 | `site_latitude` | Decimal degrees, north positive | unset | `52.52` |
 | `site_longitude` | Decimal degrees, east positive | unset | `13.405` |

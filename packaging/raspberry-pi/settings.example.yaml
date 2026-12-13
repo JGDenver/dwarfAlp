@@ -28,3 +28,7 @@ dwarf_ap_ip: 192.168.88.1
 # Offer the wide-angle camera as a second Alpaca camera (camera 1), read from
 # its live video stream. Experimental; see docs/user-guide/wide-camera.md.
 # wide_camera_enabled: true
+
+# Accept guide pulses on the telescope as slow joystick moves, for guiders and
+# dithering. Experimental; see docs/user-guide/pulse-guiding.md.
+# pulse_guide_enabled: true

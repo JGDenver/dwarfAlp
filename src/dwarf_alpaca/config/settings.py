@@ -125,6 +125,10 @@ class Settings(BaseSettings):
     force_simulation: bool = False
     # Offer the wide-angle camera as Alpaca camera 1, read from its video stream.
     wide_camera_enabled: bool = False
+    # Accept ASCOM guide pulses on the telescope and turn them into slow joystick
+    # moves. The rate uses the MoveAxis scale; 0.03 is about 52 arcsec/s on a mini.
+    pulse_guide_enabled: bool = False
+    pulse_guide_joystick_rate: float = 0.03
     network_mode: str = "ap"
 
     def with_timezone_name(self, tz_name: Optional[str]) -> "Settings":
