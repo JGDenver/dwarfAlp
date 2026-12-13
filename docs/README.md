@@ -28,6 +28,7 @@ is the shortest project overview.
 
 - [Development setup](development/setup.md)
 - [Testing and hardware-test safety](development/testing.md)
+- [DWARF mini + PINS night test checklist](development/dwarf-mini-field-tests.md)
 - [Architecture](development/architecture.md)
 - [Protobuf generation](development/protobuf.md)
 - [Windows releases and GitHub Pages](development/releases.md)
