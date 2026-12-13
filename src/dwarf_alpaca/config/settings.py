@@ -123,6 +123,8 @@ class Settings(BaseSettings):
     provisioning_timeout_seconds: float = 120.0
 
     force_simulation: bool = False
+    # Offer the wide-angle camera as Alpaca camera 1, read from its video stream.
+    wide_camera_enabled: bool = False
     network_mode: str = "ap"
 
     def with_timezone_name(self, tz_name: Optional[str]) -> "Settings":

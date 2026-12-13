@@ -378,11 +378,17 @@ _PROFILES: dict[str, DeviceProfile] = {
 }
 
 _active_model_id = "dwarf3"
+_wide_camera_enabled = False
 
 
 def configure_device_profile(settings: Settings) -> None:
-    global _active_model_id
+    global _active_model_id, _wide_camera_enabled
     _active_model_id = normalize_dwarf_device_model(settings.dwarf_device_model)
+    _wide_camera_enabled = bool(settings.wide_camera_enabled)
+
+
+def wide_camera_enabled() -> bool:
+    return _wide_camera_enabled
 
 
 def get_active_device_profile() -> DeviceProfile:
@@ -403,7 +409,9 @@ def bayer_offsets(profile: DeviceProfile) -> tuple[int, int]:
     return _BAYER_OFFSETS.get(profile.camera.bayer_pattern.upper(), (0, 0))
 
 
-def build_device_list(profile: DeviceProfile) -> list[dict[str, object]]:
+def build_device_list(
+    profile: DeviceProfile, *, wide_camera: bool = False
+) -> list[dict[str, object]]:
     server_prefix = profile.display_name.replace(" ", "")
     devices: list[dict[str, object]] = [
         {
@@ -425,6 +433,15 @@ def build_device_list(profile: DeviceProfile) -> list[dict[str, object]]:
             "UniqueID": f"{server_prefix}-Focuser",
         },
     ]
+    if wide_camera:
+        devices.append(
+            {
+                "DeviceName": f"{profile.display_name} Wide Camera",
+                "DeviceType": "Camera",
+                "DeviceNumber": 1,
+                "UniqueID": f"{server_prefix}-WideCamera",
+            }
+        )
     if profile.has_filterwheel:
         devices.append(
             {

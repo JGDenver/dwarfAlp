@@ -24,3 +24,7 @@ dwarf_ap_ip: 192.168.88.1
 # Address shown in Alpaca discovery replies. Leave unset to detect it; set it
 # to the Pi's LAN address if discovery lists 0.0.0.0 (a Pi without internet).
 # http_advertise_host: 192.168.1.20
+
+# Offer the wide-angle camera as a second Alpaca camera (camera 1), read from
+# its live video stream. Experimental; see docs/user-guide/wide-camera.md.
+# wide_camera_enabled: true

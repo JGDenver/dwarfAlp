@@ -23,6 +23,8 @@ from .devices.rotator import router as rotator_router
 from .devices.switch import router as switch_router
 from .devices.telescope import configure_site_location
 from .devices.telescope import router as telescope_router
+from .devices.wide_camera import configure_wide_camera, shutdown_wide_camera
+from .devices.wide_camera import router as wide_camera_router
 from .discovery import DiscoveryService
 from .dwarf.session import configure_session, get_session, shutdown_session
 from .management.router import router as management_router
@@ -136,6 +138,7 @@ def build_app(settings: Settings) -> FastAPI:
                 calibration_task.cancel()
                 with suppress(asyncio.CancelledError):
                     await calibration_task
+            await asyncio.to_thread(shutdown_wide_camera)
             await shutdown_session()
 
     app = FastAPI(
@@ -147,6 +150,9 @@ def build_app(settings: Settings) -> FastAPI:
     app.include_router(management_router, prefix="/management")
     app.include_router(telescope_router, prefix="/api/v1/telescope/0")
     app.include_router(camera_router, prefix="/api/v1/camera/0")
+    configure_wide_camera(settings)
+    if settings.wide_camera_enabled:
+        app.include_router(wide_camera_router, prefix="/api/v1/camera/1")
     app.include_router(focuser_router, prefix="/api/v1/focuser/0")
     app.include_router(filterwheel_router, prefix="/api/v1/filterwheel/0")
     if profile.has_rotator:

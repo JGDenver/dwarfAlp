@@ -167,7 +167,7 @@ def _resolve_discovery_interface(settings: Settings) -> str:
 
 def build_discovery_payload(settings: Settings, advertised_host: str) -> dict[str, Any]:
     profile = get_device_profile(settings.dwarf_device_model)
-    devices = build_device_list(profile)
+    devices = build_device_list(profile, wide_camera=settings.wide_camera_enabled)
     server_prefix = profile.display_name.replace(" ", "")
     return {
         "AlpacaVersion": 1,
