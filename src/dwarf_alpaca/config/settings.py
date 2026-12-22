@@ -138,6 +138,9 @@ class Settings(BaseSettings):
     pulse_guide_enabled: bool = False
     pulse_guide_joystick_rate: float = 0.03
     network_mode: str = "ap"
+    # Command the /setup page runs to restart the server after a change. Empty
+    # disables the Restart button. Not editable from the page itself.
+    setup_restart_command: str = "sudo -n systemctl restart dwarfalp.service"
 
     def with_timezone_name(self, tz_name: Optional[str]) -> "Settings":
         data = self.model_dump()

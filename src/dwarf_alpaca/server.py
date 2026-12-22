@@ -28,6 +28,8 @@ from .devices.wide_camera import router as wide_camera_router
 from .discovery import DiscoveryService
 from .dwarf.session import configure_session, get_session, shutdown_session
 from .management.router import router as management_router
+from .setup_ui import configure_setup
+from .setup_ui import router as setup_router
 
 logger = structlog.get_logger(__name__)
 
@@ -119,7 +121,7 @@ class AccessLogMiddleware(BaseHTTPMiddleware):
         return response
 
 
-def build_app(settings: Settings) -> FastAPI:
+def build_app(settings: Settings, config_path: str | None = None) -> FastAPI:
     """Create the FastAPI application with Alpaca management endpoints mounted."""
     configure_device_profile(settings)
     configure_site_location(settings.site_latitude, settings.site_longitude)
@@ -147,6 +149,8 @@ def build_app(settings: Settings) -> FastAPI:
         lifespan=_lifespan,
     )
     configure_session(settings)
+    configure_setup(settings, config_path)
+    app.include_router(setup_router)
     app.include_router(management_router, prefix="/management")
     app.include_router(telescope_router, prefix="/api/v1/telescope/0")
     app.include_router(camera_router, prefix="/api/v1/camera/0")
@@ -166,7 +170,7 @@ def build_app(settings: Settings) -> FastAPI:
     return app
 
 
-async def run_server(settings: Settings) -> None:
+async def run_server(settings: Settings, config_path: str | None = None) -> None:
     """Launch the Alpaca server and discovery responder."""
     structlog.configure(
         processors=[
@@ -180,7 +184,7 @@ async def run_server(settings: Settings) -> None:
         logger_factory=structlog.stdlib.LoggerFactory(),
     )
 
-    app = build_app(settings)
+    app = build_app(settings, config_path)
 
     async with AsyncExitStack() as stack:
         if settings.discovery_enabled:

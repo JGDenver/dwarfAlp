@@ -1018,6 +1018,14 @@ class DwarfSession:
         else:
             await self._apply_device_host(self.settings.dwarf_ap_ip, "wifi")
 
+    def get_link_state(self) -> dict[str, object]:
+        """Which address the device clients use and whether the socket is up."""
+        return {
+            "link": self._device_link,
+            "host": self._device_host,
+            "connected": bool(not self.simulation and self._ws_client.connected),
+        }
+
     def _ensure_link_watch_task(self) -> None:
         task = self._link_watch_task
         if task and task.done():

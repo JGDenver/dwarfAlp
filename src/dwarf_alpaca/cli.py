@@ -350,4 +350,4 @@ def main() -> None:
     settings = load_settings(config_path=config_path)
     if getattr(args, "ws_client_id", None):
         settings.dwarf_ws_client_id = args.ws_client_id
-    asyncio.run(run_server(settings))
+    asyncio.run(run_server(settings, config_path))
