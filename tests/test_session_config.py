@@ -96,7 +96,7 @@ async def test_mini_filter_labels_are_mapped_from_firmware_aliases() -> None:
     session._filter_options = None
 
     labels = await session.get_filter_labels()
-    assert labels == ["Astro", "HO"]
+    assert labels == ["Astro", "HO", "Dark"]
 
 
 @pytest.mark.asyncio
@@ -135,8 +135,8 @@ async def test_mini_filter_options_use_astro_start_ir_index() -> None:
 
     options = await session._get_filter_options()
 
-    assert [opt.label for opt in options] == ["Astro", "HO"]
-    assert [opt.index for opt in options] == [1, 2]
+    assert [opt.label for opt in options] == ["Astro", "HO", "Dark"]
+    assert [opt.index for opt in options] == [1, 2, 3]
     assert all(opt.controllable for opt in options)
     assert all(
         opt.parameter and opt.parameter.get("__control") == "astro_capture_ir_index"
@@ -205,7 +205,7 @@ async def test_apply_filter_option_remembers_mini_ir_index_for_next_capture() ->
 
 
 @pytest.mark.asyncio
-async def test_mini_filter_options_do_not_advertise_dark_as_normal_position() -> None:
+async def test_mini_filter_options_offer_dark_as_third_position() -> None:
     session = DwarfSession(Settings(dwarf_device_model="dwarfmini"))
     session.simulation = False
     session._params_config = {"data": {"version": "1.0.0"}}
@@ -213,9 +213,9 @@ async def test_mini_filter_options_do_not_advertise_dark_as_normal_position() ->
 
     options = await session._get_filter_options()
 
-    assert [opt.label for opt in options] == ["Astro", "HO"]
+    assert [opt.label for opt in options] == ["Astro", "HO", "Dark"]
     assert all(opt.controllable for opt in options)
-    assert "Dark" not in [opt.label for opt in options]
+    assert options[2].index == 3
 
 
 @pytest.mark.asyncio
@@ -332,8 +332,8 @@ async def test_mini_filter_options_ignore_unverified_http_aliases() -> None:
 
     options = await session._get_filter_options()
 
-    assert [entry.label for entry in options] == ["Astro", "HO"]
-    assert [entry.index for entry in options] == [1, 2]
+    assert [entry.label for entry in options] == ["Astro", "HO", "Dark"]
+    assert [entry.index for entry in options] == [1, 2, 3]
 
 
 @pytest.mark.asyncio

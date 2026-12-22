@@ -215,8 +215,11 @@ _DWARFMINI = DeviceProfile(
         supports_abort=True,
     ),
     filters=FilterCapabilities(
-        labels=("Astro", "HO"),
-        firmware_indices=(1, 2),
+        # Dark is the wheel's closed position (ir_index 3). A normal capture with
+        # it delivers dark frames named "..._dark_..." (checked 2026-12-22: mean
+        # level 200 against 2035 with the Astro filter on the same scene).
+        labels=("Astro", "HO", "Dark"),
+        firmware_indices=(1, 2, 3),
         control_path="astro-start-ir-index",
         runtime_discovery=False,
     ),

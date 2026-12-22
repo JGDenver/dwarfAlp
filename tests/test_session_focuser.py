@@ -197,3 +197,17 @@ async def test_focuser_move_keeps_reported_position_when_a_step_is_not_carried_o
 
     assert session.focuser_state.position == 104
     assert sent >= 6
+
+
+@pytest.mark.asyncio
+async def test_focuser_move_during_capture_marks_later_frames_only():
+    from dwarf_alpaca.dwarf.session import _ContinuousAstroSession
+
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarfmini"))
+    cont = _ContinuousAstroSession(key=(), started_at=100.0, first_capture_id=None)
+    session._continuous = cont
+
+    await session.focuser_move(5, target=5)
+
+    assert session._continuous is cont
+    assert cont.valid_after > 100.0

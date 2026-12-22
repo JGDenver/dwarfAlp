@@ -951,15 +951,21 @@ async def test_camera_start_exposure_mini_rejects_unverified_photo_capture(monke
 
 
 @pytest.mark.asyncio
-async def test_camera_start_exposure_mini_rejects_unverified_dark_workflow():
+async def test_mini_dark_exposure_uses_dark_position_and_restores_filter():
     session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarfmini"))
-    session.simulation = False
+    options = await session._get_filter_options()
+    session.camera_state.filter_index = 1
+    session.camera_state.filter_name = options[1].label
 
-    with pytest.raises(CaptureConfigurationError, match="dedicated calibration workflow"):
-        await session.camera_start_exposure(1.0, False)
+    await session._mini_select_dark_position()
 
-    assert session.camera_state.capture_phase == CapturePhase.FAILED
-    assert session.camera_state.last_error == "mini_dark_calibration_unverified"
+    assert session.camera_state.filter_name == "Dark"
+    assert options[session.camera_state.filter_index].index == 3
+
+    session._mini_restore_filter_after_dark()
+
+    assert session.camera_state.filter_index == 1
+    assert session.camera_state.filter_name == "HO"
 
 
 @pytest.mark.asyncio

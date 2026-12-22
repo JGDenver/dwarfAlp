@@ -447,6 +447,9 @@ class _ContinuousAstroSession:
     frames_delivered: int = 0
     frames_skipped: int = 0
     last_activity: float = field(default_factory=time.monotonic)
+    # Frames that started before this time are not delivered (set after a
+    # focuser move made during the session).
+    valid_after: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -671,6 +674,7 @@ class DwarfSession:
         self._autofocus_started_event = asyncio.Event()
         self._background_go_live_task: asyncio.Task | None = None
         self._focus_move_task: asyncio.Task | None = None
+        self._filter_before_dark: int | None = None
         self._frames_left_task: asyncio.Task | None = None
         self._calibration_autofocus_time: float | None = None
         self._calibration_autofocus_ip: str | None = None
@@ -3834,13 +3838,13 @@ class DwarfSession:
         }:
             raise CaptureBusyError("capture_already_in_progress")
         mini_profile = self._is_dwarf_mini()
-        if mini_profile and not light:
-            state.capture_phase = CapturePhase.FAILED
-            state.last_error = "mini_dark_calibration_unverified"
-            raise CaptureConfigurationError(
-                "DWARF mini dark frames use the dedicated calibration workflow; "
-                "image delivery to NINA has not yet been hardware-verified"
-            )
+        if mini_profile:
+            if light:
+                self._mini_restore_filter_after_dark()
+            else:
+                # A dark frame is a normal capture with the wheel closed.
+                await self._mini_select_dark_position()
+                light = True
         continuous_wanted = self._continuous_session_wanted(light, mini_profile)
         reuse_continuous = False
         if not self.simulation:
@@ -5198,6 +5202,34 @@ class DwarfSession:
             self._filter_options = self._canonicalize_mini_filter_options(options)
         return self._filter_options
 
+    async def _mini_select_dark_position(self) -> None:
+        state = self.camera_state
+        options = await self._get_filter_options()
+        dark = next(
+            (i for i, option in enumerate(options) if option.label.lower() == "dark"), None
+        )
+        if dark is None:
+            state.capture_phase = CapturePhase.FAILED
+            state.last_error = "mini_dark_position_unavailable"
+            raise CaptureConfigurationError("This DWARF has no Dark filter position")
+        if state.filter_index != dark:
+            self._filter_before_dark = state.filter_index
+            state.filter_index = dark
+            state.filter_name = options[dark].label
+            logger.info("dwarf.camera.dark_position_selected", previous=self._filter_before_dark)
+
+    def _mini_restore_filter_after_dark(self) -> None:
+        previous = self._filter_before_dark
+        if previous is None:
+            return
+        self._filter_before_dark = None
+        options = self._filter_options or []
+        state = self.camera_state
+        if 0 <= previous < len(options) and state.filter_name == "Dark":
+            state.filter_index = previous
+            state.filter_name = options[previous].label
+            logger.info("dwarf.camera.filter_restored_after_dark", filter=state.filter_name)
+
     async def get_filter_labels(self) -> list[str]:
         options = await self._get_filter_options()
         return [option.label for option in options]
@@ -5232,6 +5264,7 @@ class DwarfSession:
             # request. Remembering it here gives Alpaca clients deterministic
             # FilterWheel semantics without claiming an unsupported standalone
             # motor command.
+            self._filter_before_dark = None
             state.filter_name = option.label
             state.filter_index = position
             logger.info(
@@ -7211,7 +7244,7 @@ class DwarfSession:
                 entries,
                 delivered=cont.delivered,
                 duration=duration,
-                valid_after=cont.started_at,
+                valid_after=max(cont.started_at, cont.valid_after),
                 clock_tolerance=self._CONTINUOUS_CLOCK_TOLERANCE_SECONDS,
             )
             if chosen is not None:
@@ -8137,6 +8170,20 @@ class DwarfSession:
         if finished:
             task.result()
 
+    def _focus_moves_during_capture(self) -> bool:
+        """Whether the focuser can step while an astronomy capture runs.
+
+        Checked on a DWARF mini (2026-12-22): 20 steps each way during a running
+        capture, none dropped, and the capture went on. Keeping the capture
+        saves the stop and restart (30 to 90 s) for every autofocus point.
+        Other models are not checked and stop the capture first.
+        """
+
+        return (
+            self._is_dwarf_mini()
+            and self._astro_capture_operation_state == _OperationState.RUNNING
+        )
+
     async def _cancel_focus_move(self, *, reason: str) -> bool:
         task = self._focus_move_task
         if task is None or task.done() or task is asyncio.current_task():
@@ -8165,6 +8212,11 @@ class DwarfSession:
             )
             raise
         finally:
+            cont = self._continuous
+            if cont is not None:
+                # The capture kept running: frames exposed while the lens moved
+                # must not answer the next exposure request.
+                cont.valid_after = time.time() + self._CONTINUOUS_CLOCK_TOLERANCE_SECONDS
             if self._focus_move_task is asyncio.current_task():
                 self._focus_move_task = None
                 self.focuser_state.is_moving = False
@@ -8179,7 +8231,11 @@ class DwarfSession:
         if delta == 0:
             state.is_moving = False
             return
-        if self._continuous is not None and not self.simulation:
+        if (
+            self._continuous is not None
+            and not self.simulation
+            and not self._focus_moves_during_capture()
+        ):
             await self._end_continuous_session(reason="focuser_move")
         if (
             not self.simulation
