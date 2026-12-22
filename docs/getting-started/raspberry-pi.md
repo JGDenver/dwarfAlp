@@ -92,6 +92,41 @@ or non-interactively, `.venv/bin/dwarf-alpaca provision "<ssid>" "<password>"`. 
 address it reports into `dwarf_ap_ip` and restart the service. See
 [Wi-Fi and BLE provisioning](../user-guide/provisioning.md).
 
+## Optional: wired USB link (DWARF mini)
+
+A DWARF mini plugged into one of the Pi's USB ports appears as a USB network adapter
+(`usb0`, RNDIS) and answers at `10.10.10.1` with the same control, file and video
+services as on Wi-Fi. On the 2026-12-22 test a 2 s frame downloaded in 0.16 s over USB
+against 0.88 s over Wi-Fi, and ping times were 0.4 ms against 21 ms.
+
+The mini does not hand out an address, so give the Pi a fixed one once:
+
+```bash
+sudo nmcli con add type ethernet ifname usb0 con-name dwarf-usb \
+  ipv4.method manual ipv4.addresses 10.10.10.2/24 ipv4.never-default yes \
+  ipv6.method link-local connection.autoconnect yes connection.autoconnect-priority 50
+```
+
+Then add the wired address to `~/.config/dwarfalp/settings.yaml` and restart the
+service. Keep `dwarf_ap_ip` set to the Wi-Fi address: it is the fallback.
+
+```yaml
+dwarf_usb_ip: 10.10.10.1
+```
+
+How dwarfAlp chooses the link:
+
+- On every connection to the DWARF it tries the USB address first and uses Wi-Fi when
+  the cable does not answer. The journal shows the choice as `dwarf.link.selected`.
+- While on USB it checks the cable every 3 s. After two misses it logs
+  `dwarf.link.lost`, switches to Wi-Fi and reconnects. In the test this took about 5 s
+  and a running capture continued.
+- After the cable is plugged in again, the next reconnection returns to USB.
+- The wide camera stream still uses `dwarf_ap_ip`.
+
+The DWARF stays on Wi-Fi as before; the cable only adds a second path. Only the DWARF
+mini has been checked this way.
+
 ## Connect PINS or N.I.N.A.
 
 Scan for Alpaca devices and add the DWARF's telescope, camera, focuser and filter

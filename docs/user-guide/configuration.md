@@ -92,6 +92,8 @@ the authoritative source.
 | `draco_hdr_merge` | Merge Draco HCG/LCG channels into a 16-bit HDR frame | `false` | `true` |
 | `draco_dcg_ratio` / `draco_dcg_black_level` | HDR merge gain ratio (unset = per-frame estimate, fallback 5.87) and black level | unset / `256` | `5.87` / `256` |
 | `dwarf_ap_ip` | Reachable AP or STA address | `192.168.88.1` | `192.168.178.90` |
+| `dwarf_usb_ip` | Wired (USB network) address of the device; used while it answers, with `dwarf_ap_ip` as the fallback. See [Raspberry Pi](../getting-started/raspberry-pi.md#optional-wired-usb-link-dwarf-mini) | unset | `10.10.10.1` |
+| `dwarf_usb_watch_interval_seconds` | How often the USB link is checked while in use; two misses switch to Wi-Fi, `0` disables | `3.0` | `3.0` |
 | `dwarf_ws_client_id` | WebSocket identity; normally profile-derived | DWARF 3 ID | leave profile default |
 | `dwarf_http_port` / `dwarf_jpeg_port` | Device API/preview ports | `8082` / `8092` | `8082` |
 | `dwarf_ws_port` / `dwarf_rtsp_port` / `dwarf_ftp_port` | Control/video/file ports | `9900` / `554` / `21` | `9900` |
