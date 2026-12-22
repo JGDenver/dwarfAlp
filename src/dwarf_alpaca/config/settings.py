@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # back to dwarf_ap_ip whenever it does not answer.
     dwarf_usb_ip: Optional[str] = None
     dwarf_usb_probe_timeout_seconds: float = 1.0
+    # While on the USB link, check it this often; two misses in a row switch to
+    # Wi-Fi. Zero disables the check.
+    dwarf_usb_watch_interval_seconds: float = 3.0
     dwarf_http_port: int = 8082
     dwarf_jpeg_port: int = 8092
     dwarf_ws_port: int = 9900

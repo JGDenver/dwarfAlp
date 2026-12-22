@@ -96,3 +96,37 @@ async def test_device_host_probe_against_local_socket():
         server.close()
         await server.wait_closed()
     assert await session._device_host_reachable("127.0.0.1") is False
+
+
+@pytest.mark.asyncio
+async def test_link_watch_falls_back_after_two_misses(monkeypatch):
+    session = _session(dwarf_usb_ip="10.10.10.1", dwarf_usb_watch_interval_seconds=0.01)
+    answers = iter([True, True, False, True, False, False])
+    closed: list[bool] = []
+
+    async def probe(host):
+        return next(answers)
+
+    async def close():
+        closed.append(True)
+
+    monkeypatch.setattr(session, "_device_host_reachable", probe)
+    monkeypatch.setattr(session._ws_client, "close", close)
+
+    await session._select_device_host()
+    assert session._device_link == "usb"
+    session.simulation = False
+    session._ensure_link_watch_task()
+    await asyncio.wait_for(session._link_watch_task, timeout=2.0)
+
+    assert session._device_link == "wifi"
+    assert _hosts(session) == ("ws://10.42.0.80:9900/", "10.42.0.80", "10.42.0.80")
+    assert closed == [True]
+
+
+@pytest.mark.asyncio
+async def test_link_watch_not_started_on_wifi():
+    session = _session(dwarf_usb_ip="10.10.10.1")
+    session.simulation = False
+    session._ensure_link_watch_task()
+    assert session._link_watch_task is None

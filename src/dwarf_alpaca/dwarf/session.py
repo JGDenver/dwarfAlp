@@ -588,6 +588,7 @@ class DwarfSession:
         )
         self._device_host: str = settings.dwarf_ap_ip
         self._device_link: str = "wifi"
+        self._link_watch_task: asyncio.Task[None] | None = None
         self._refs: dict[str, int] = {
             "telescope": 0,
             "camera": 0,
@@ -1017,6 +1018,51 @@ class DwarfSession:
         else:
             await self._apply_device_host(self.settings.dwarf_ap_ip, "wifi")
 
+    def _ensure_link_watch_task(self) -> None:
+        task = self._link_watch_task
+        if task and task.done():
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                task.result()
+            self._link_watch_task = None
+        if self.simulation or self._device_link != "usb":
+            return
+        if self.settings.dwarf_usb_watch_interval_seconds <= 0:
+            return
+        if self._link_watch_task is None:
+            self._link_watch_task = asyncio.create_task(self._link_watch_loop())
+
+    async def _cancel_link_watch_task(self) -> None:
+        task = self._link_watch_task
+        self._link_watch_task = None
+        if task and not task.done() and task is not asyncio.current_task():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+
+    async def _link_watch_loop(self) -> None:
+        """Leave the USB link for Wi-Fi as soon as the cable stops answering."""
+        interval = float(self.settings.dwarf_usb_watch_interval_seconds)
+        misses = 0
+        while self._device_link == "usb":
+            await asyncio.sleep(interval)
+            if self._device_link != "usb":
+                return
+            if await self._device_host_reachable(self._device_host):
+                misses = 0
+                continue
+            misses += 1
+            if misses < 2:
+                continue
+            logger.warning("dwarf.link.lost", link="usb", host=self._device_host)
+            await self._apply_device_host(self.settings.dwarf_ap_ip, "wifi")
+            # The socket on the dead link would otherwise look connected until
+            # TCP gives up minutes later; closing it makes the next command
+            # reconnect over Wi-Fi.
+            self._reset_ws_command_lock()
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(self._ws_client.close(), timeout=15.0)
+            return
+
     async def _ensure_ws(self) -> None:
         if self.simulation:
             return
@@ -1037,6 +1083,7 @@ class DwarfSession:
                 self._last_calibration_ip = None
         await self._ensure_master_lock()
         self._ensure_temperature_monitor_task()
+        self._ensure_link_watch_task()
 
     async def _bootstrap_ws(self) -> None:
         if self.simulation or self._ws_bootstrapped or not self._ws_client.connected:
@@ -2723,6 +2770,7 @@ class DwarfSession:
         self._one_click_response_task = None
 
         await self._release_master_lock()
+        await self._cancel_link_watch_task()
 
         if not self.simulation:
             await self._ws_client.close()
