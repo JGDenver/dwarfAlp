@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     geolocation_lookup_url: str = "https://ipwho.is/"
 
     dwarf_ap_ip: str = "192.168.88.1"
+    # Optional wired address of the device (USB network link). When set and the
+    # device answers on it, dwarfAlp uses it instead of dwarf_ap_ip and falls
+    # back to dwarf_ap_ip whenever it does not answer.
+    dwarf_usb_ip: Optional[str] = None
+    dwarf_usb_probe_timeout_seconds: float = 1.0
     dwarf_http_port: int = 8082
     dwarf_jpeg_port: int = 8092
     dwarf_ws_port: int = 9900

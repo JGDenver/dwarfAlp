@@ -586,6 +586,8 @@ class DwarfSession:
             timeout=settings.ftp_timeout_seconds,
             poll_interval=settings.ftp_poll_interval_seconds,
         )
+        self._device_host: str = settings.dwarf_ap_ip
+        self._device_link: str = "wifi"
         self._refs: dict[str, int] = {
             "telescope": 0,
             "camera": 0,
@@ -975,10 +977,52 @@ class DwarfSession:
             with contextlib.suppress(Exception):
                 await self._ws_client.close()
 
+    async def _device_host_reachable(self, host: str) -> bool:
+        timeout = max(0.1, float(self.settings.dwarf_usb_probe_timeout_seconds))
+        try:
+            _reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, self.settings.dwarf_ws_port),
+                timeout=timeout,
+            )
+        except (OSError, asyncio.TimeoutError):
+            return False
+        writer.close()
+        with contextlib.suppress(Exception):
+            await writer.wait_closed()
+        return True
+
+    async def _apply_device_host(self, host: str, link: str) -> None:
+        if host == self._device_host and link == self._device_link:
+            return
+        logger.info(
+            "dwarf.link.selected",
+            link=link,
+            host=host,
+            previous_link=self._device_link,
+            previous_host=self._device_host,
+        )
+        self._device_host = host
+        self._device_link = link
+        self._ws_client.uri = f"ws://{host}:{self.settings.dwarf_ws_port}/"
+        with contextlib.suppress(Exception):
+            await self._http_client.aclose()
+        self._http_client.host = host
+        self._ftp_client.host = host
+
+    async def _select_device_host(self) -> None:
+        """Use the wired USB address while the device answers on it, else Wi-Fi."""
+        usb_host = (self.settings.dwarf_usb_ip or "").strip()
+        if usb_host and await self._device_host_reachable(usb_host):
+            await self._apply_device_host(usb_host, "usb")
+        else:
+            await self._apply_device_host(self.settings.dwarf_ap_ip, "wifi")
+
     async def _ensure_ws(self) -> None:
         if self.simulation:
             return
         was_connected = self._ws_client.connected
+        if not was_connected:
+            await self._select_device_host()
         try:
             await self._ws_client.connect()
         except Exception as exc:  # pragma: no cover - hardware dependent
@@ -8542,6 +8586,8 @@ def configure_session(settings: Settings) -> None:
         _session._http_client._jpeg_client = None
         _session._ftp_client.host = settings.dwarf_ap_ip
         _session._ftp_client.port = settings.dwarf_ftp_port
+        _session._device_host = settings.dwarf_ap_ip
+        _session._device_link = "wifi"
         _session._ftp_client.timeout = settings.ftp_timeout_seconds
         _session._ftp_client.poll_interval = settings.ftp_poll_interval_seconds
         _session._master_lock_acquired = False
