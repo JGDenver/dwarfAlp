@@ -124,6 +124,10 @@ How dwarfAlp chooses the link:
 - After the cable is plugged in again, the next reconnection returns to USB.
 - The wide camera stream still uses `dwarf_ap_ip`.
 
+Both addresses can also be changed from a phone on the
+[setup page](../user-guide/configuration.md#setup-page) at
+`http://<pi address>:11111/setup`.
+
 The DWARF stays on Wi-Fi as before; the cable only adds a second path. Only the DWARF
 mini has been checked this way.
 

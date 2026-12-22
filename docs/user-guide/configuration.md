@@ -105,6 +105,28 @@ the authoritative source.
 | `site_longitude` | Decimal degrees, east positive | unset | `13.405` |
 | `geolocation_lookup_url` | User-triggered public-IP estimate service | `https://ipwho.is/` | provider URL |
 
+
+## Setup page
+
+While the server runs, `http://<server address>:11111/setup` shows a small setup page
+(on a Raspberry Pi for example `http://pins-dwarf.local:11111/setup`). It works on a
+phone. It edits these keys in the YAML file the server was started with (`--config`):
+
+- `dwarf_ap_ip`, `dwarf_usb_ip`, `dwarf_device_model`
+- `site_latitude`, `site_longitude`, `timezone_name` (leave empty when you travel)
+- `wide_camera_enabled`, `pulse_guide_enabled`, `pulse_guide_joystick_rate`
+- `ring_light_off`, `battery_indicator_off`
+- `delete_astro_session_after_download`
+
+The status box shows which link is in use (USB or Wi-Fi) and whether the DWARF answers
+at each address. **Save** writes the file and keeps the previous version as
+`settings.yaml.bak`; other lines and comments are untouched. Changes apply after
+**Restart**, which runs `setup_restart_command` (default
+`sudo -n systemctl restart dwarfalp.service`); connected equipment then has to be
+reconnected in the imaging software. Set `setup_restart_command: ""` to remove the
+button. The page has no login, like the Alpaca API itself, so keep the server on a
+network you trust.
+
 ## Capture, focus, and calibration
 
 | Field / environment suffix | Purpose | Default |
