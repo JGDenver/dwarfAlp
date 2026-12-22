@@ -151,7 +151,9 @@ class DwarfWsClient:
         key = (module_id, command_id)
         try:
             return await asyncio.wait_for(future, timeout=timeout)
-        except Exception:
+        except BaseException:
+            # Includes cancellation: a cancelled caller must not leave its request
+            # pending, or the next command with the same id is refused.
             self._pop_pending_request(key)
             raise
 

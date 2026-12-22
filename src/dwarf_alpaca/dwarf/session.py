@@ -307,6 +307,7 @@ _MAX_JOYSTICK_SPEED = 30.0
 # unanswered steps in a row end the move.
 _FOCUS_STEP_ACK_TIMEOUT_SECONDS = 2.0
 _FOCUS_STEP_MAX_MISSED = 3
+_FOCUS_CAPTURE_STOP_WAIT_SECONDS = 90.0
 _MIN_JOYSTICK_SPEED = 0.1
 
 _GOTO_KIND_DSO = "dso"
@@ -374,6 +375,10 @@ _ASTRO_NON_FATAL_START_WARNING_CODES = frozenset(
     {
         protocol_pb2.CODE_ASTRO_NEED_GOTO,
         protocol_pb2.CODE_ASTRO_NEED_ADJUST_SHOOT_PARAM,
+        # The DWARF mini keeps shooting after this warning (bright field such as
+        # the Pleiades, 15 s at gain 120, 2026-12-21: the first frame was already
+        # stored when the warning arrived).
+        protocol_pb2.CODE_ASTRO_OVEREXPOSURE_WARNING,
     }
 )
 
@@ -665,6 +670,7 @@ class DwarfSession:
         self._autofocus_completion_event = asyncio.Event()
         self._autofocus_started_event = asyncio.Event()
         self._background_go_live_task: asyncio.Task | None = None
+        self._focus_move_task: asyncio.Task | None = None
         self._frames_left_task: asyncio.Task | None = None
         self._calibration_autofocus_time: float | None = None
         self._calibration_autofocus_ip: str | None = None
@@ -8089,6 +8095,7 @@ class DwarfSession:
         state = self.focuser_state
         if not state.connected:
             return
+        await self._cancel_focus_move(reason="disconnect")
         if not self.simulation:
             await self._ensure_ws()
             stop = ReqStopManualContinuFocus()
@@ -8101,7 +8108,68 @@ class DwarfSession:
         state.connected = False
         state.is_moving = False
 
-    async def focuser_move(self, delta: int, *, target: int | None = None) -> None:
+    async def focuser_move(
+        self,
+        delta: int,
+        *,
+        target: int | None = None,
+        wait: float | None = None,
+    ) -> None:
+        """Move the focuser; a newer move replaces one that is still running.
+
+        A DWARF mini moves about four steps a second, so a long move outlasts an
+        Alpaca client's request timeout. The client then sent its next move while
+        the first was still stepping, and the two fought over the lens
+        (2026-12-21). With ``wait`` set, return after that many seconds and leave
+        the move running; ``IsMoving`` stays true until it ends.
+        """
+
+        await self._cancel_focus_move(reason="superseded")
+        self.focuser_state.is_moving = True
+        task = asyncio.create_task(self._focuser_move_guarded(delta, target))
+        self._focus_move_task = task
+        # Mark a failure as seen when nobody is waiting for the move any more.
+        task.add_done_callback(lambda done: done.cancelled() or done.exception())
+        if wait is None:
+            await task
+            return
+        finished, _ = await asyncio.wait({task}, timeout=max(0.0, wait))
+        if finished:
+            task.result()
+
+    async def _cancel_focus_move(self, *, reason: str) -> bool:
+        task = self._focus_move_task
+        if task is None or task.done() or task is asyncio.current_task():
+            return False
+        logger.info(
+            "dwarf.focus.move.cancelling",
+            reason=reason,
+            position=self.focuser_state.position,
+        )
+        task.cancel()
+        await asyncio.wait({task})
+        return True
+
+    async def _focuser_move_guarded(self, delta: int, target: int | None) -> None:
+        try:
+            await self._focuser_move_run(delta, target=target)
+        except asyncio.CancelledError:
+            logger.info("dwarf.focus.move.cancelled", position=self.focuser_state.position)
+            raise
+        except Exception as exc:
+            logger.warning(
+                "dwarf.focus.move.failed",
+                position=self.focuser_state.position,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise
+        finally:
+            if self._focus_move_task is asyncio.current_task():
+                self._focus_move_task = None
+                self.focuser_state.is_moving = False
+
+    async def _focuser_move_run(self, delta: int, *, target: int | None = None) -> None:
         state = self.focuser_state
         state.is_moving = True
         start_position = state.position
@@ -8113,6 +8181,22 @@ class DwarfSession:
             return
         if self._continuous is not None and not self.simulation:
             await self._end_continuous_session(reason="focuser_move")
+        if (
+            not self.simulation
+            and self._astro_capture_operation_state == _OperationState.STOPPING
+        ):
+            # While a capture is closing the mini drops focus steps and the
+            # steps slow the close down (2026-12-21: 104 of 200 steps arrived
+            # and the stop took 70 s instead of about 25 s). Wait for it first.
+            try:
+                await self._wait_for_astro_capture_ready(
+                    timeout=_FOCUS_CAPTURE_STOP_WAIT_SECONDS
+                )
+            except DwarfCommandError:
+                logger.warning(
+                    "dwarf.focus.move.capture_stop_wait_timeout",
+                    timeout=_FOCUS_CAPTURE_STOP_WAIT_SECONDS,
+                )
 
         direction = 1 if delta > 0 else -1
         command_direction = self._focus_command_direction(delta)
@@ -8154,7 +8238,10 @@ class DwarfSession:
                 # control connection, turned each lost reply into a failed move.
                 # Retry instead; the focus notifications say where the lens is.
                 missed = 0
-                commands_left = steps + _FOCUS_STEP_MAX_MISSED
+                # Some steps are answered but not carried out; allow extra
+                # commands so the move still reaches the target.
+                commands_left = steps + max(_FOCUS_STEP_MAX_MISSED, steps // 2)
+                notified = False
                 while commands_left > 0:
                     commands_left -= 1
                     self._focus_update_event.clear()
@@ -8190,9 +8277,14 @@ class DwarfSession:
                     try:
                         await asyncio.wait_for(self._focus_update_event.wait(), timeout=0.8)
                         received_update = True
+                        notified = True
                     except asyncio.TimeoutError:
-                        state.position = max(0, min(state.position + direction, 20000))
-                        state.last_update = time.time()
+                        # Count the step only when this DWARF has sent no
+                        # position at all; otherwise the step was not carried
+                        # out and the last reported position still holds.
+                        if not notified:
+                            state.position = max(0, min(state.position + direction, 20000))
+                            state.last_update = time.time()
                         received_update = True
                     finally:
                         self._focus_update_event.clear()
@@ -8324,6 +8416,7 @@ class DwarfSession:
 
     async def focuser_halt(self) -> None:
         state = self.focuser_state
+        await self._cancel_focus_move(reason="halt")
         if self.simulation:
             state.is_moving = False
             return

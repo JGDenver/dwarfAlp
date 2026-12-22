@@ -26,6 +26,10 @@ class FocuserState:
 
 state = FocuserState()
 
+# Move returns after this long and leaves a longer move running in the background
+# (IsMoving stays true), so a slow focuser does not outlast the client's timeout.
+_MOVE_WAIT_SECONDS = 2.0
+
 
 @router.get("/description")
 def get_description():
@@ -170,7 +174,7 @@ async def move(
         raise HTTPException(status_code=400, detail="Move exceeds max increment")
 
     state.is_moving = True
-    await session.focuser_move(delta_steps, target=target_position)
+    await session.focuser_move(delta_steps, target=target_position, wait=_MOVE_WAIT_SECONDS)
     runtime = session.focuser_state
     state.position = runtime.position
     state.is_moving = runtime.is_moving
@@ -199,7 +203,7 @@ async def move_absolute(
         return alpaca_response()
 
     state.is_moving = True
-    await session.focuser_move(delta, target=target_position)
+    await session.focuser_move(delta, target=target_position, wait=_MOVE_WAIT_SECONDS)
     runtime = session.focuser_state
     state.position = runtime.position
     state.is_moving = runtime.is_moving

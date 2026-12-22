@@ -78,4 +78,24 @@ main-camera pixels. Expect dithering and correction of large drift, not fine gui
 
 | Date | Firmware / app | Test numbers | Notes |
 | --- | --- | --- | --- |
-| | | | |
+| 2026-12-21 | not recorded | 7, 9, 10, 11 | GoTo to M 42, M 33, Alcyone and M 45 each took about 45 s and reported tracking; a 5 s frame on M 42 plate solved at the target. 50 frames delivered, including two runs of 19 frames of 15 s. Guiding not tried. See the findings below. |
+
+### Findings from 2026-12-21
+
+- Every capture start waits 25 to 60 s before its first frame (the mini counts
+  `CMD_NOTIFY_WAIT_SHOOTING_PROGRESS` up to 60 and usually answers `-11514`), and a
+  stop takes 20 to 30 s. After a change of exposure, gain, filter or focus the first
+  frame therefore arrived after the 60 s that N.I.N.A. allows on top of the exposure
+  time: "Camera download failed". Frames within a running series arrive on time. The
+  PINS camera timeout was raised to 180 s afterwards. A start without a GoTo target
+  (`-11513`) delivered its first frame in 9 s.
+- Autofocus failed for the same reason, and because focuser moves blocked the Alpaca
+  request (about 4 steps a second, so 200 steps take 50 s): N.I.N.A. timed out, sent
+  the next move while the first still ran, and the two moves fought over the lens.
+  Moves now run in the background, a newer move replaces the running one, and a move
+  waits for the capture to finish closing.
+- On M 45 the mini answered 15 s at gain 120 with `-11526` (overexposure warning) and
+  kept shooting; dwarfAlp treated it as a failure, so every frame failed. It is now a
+  warning.
+- 2 s plate-solve frames on M 33 did not solve; use 5 s or more.
+- The mini's battery went from 68 % to 20 % in 1.5 hours.

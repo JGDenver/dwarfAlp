@@ -1882,3 +1882,10 @@ async def test_mini_low_gains_round_to_the_catalogue_steps():
     for requested, applied in ((0, 0), (2, 2), (4, 5), (7, 5), (8, 10), (30, 30)):
         *_ignored, gain = await session._resolve_v3_astro_controls(1.0, requested)
         assert gain == applied, requested
+
+
+def test_overexposure_warning_does_not_fail_the_capture_start():
+    session = DwarfSession(Settings(force_simulation=True))
+    response = types.SimpleNamespace(code=protocol_pb2.CODE_ASTRO_OVEREXPOSURE_WARNING)
+
+    assert session._validate_astro_start_response(response) == response.code
