@@ -99,3 +99,22 @@ main-camera pixels. Expect dithering and correction of large drift, not fine gui
   warning.
 - 2 s plate-solve frames on M 33 did not solve; use 5 s or more.
 - The mini's battery went from 68 % to 20 % in 1.5 hours.
+
+### Indoor hardware checks, 2026-12-22
+
+- Focuser: a move returns after 2 s with `IsMoving` true; a second move replaced a
+  running one and ended on its own target; `Halt` stopped a move at once.
+- Focus during capture: 20 and 40 steps while a capture ran, no step dropped, the
+  capture kept running. A move plus the next 2 s frame took about 10 s, against 1.5
+  to 2.5 minutes with a stop and restart.
+- Dark: a capture with the filter wheel on Dark (`ir_index` 3) gave a mean level of
+  200, against 2031 with Astro and 452 with HO on the same scene. `Light=false` gives
+  the same frame and the previous filter comes back for the next light frame.
+- Capture start indoors, without a GoTo target: first frame after 8 to 11 s (the
+  wait counts to 5 and answers `-11513`). `force_start` made no difference. The 25
+  to 60 s wait of the night test needs a tracked target and could not be reproduced.
+- Capture stop: 9 to 60 s, the same with the fast-stop command 11037. This is the
+  larger part of the delay after a change of exposure, gain or filter.
+- With a USB cable the mini appears on the Pi as a network adapter (RNDIS, `usb0`)
+  and a storage device. Neither is used yet.
+

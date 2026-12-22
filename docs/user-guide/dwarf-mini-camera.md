@@ -98,3 +98,12 @@ exposure is 180 s; stack many frames for deep-sky targets.
 Checked on a DWARF mini through PINS on a Raspberry Pi 5 (2026-12-01): exposures of
 1 s, 0.05 s, 0.001 s and 0.0008 s, gains 0, 20 and 40 to 200, and the Astro and HO
 filters. The mini's FITS headers recorded the requested `EXPTIME` and `GAIN`.
+
+## Dark frames
+
+The filter wheel lists a third position, **Dark**, which closes the light path. Select
+it like any filter, or take frames of type DARK in N.I.N.A. or PINS: dwarfAlp then uses
+the Dark position by itself and returns to the filter selected before for the next
+light frame. Use the same exposure time and gain as the light frames. Checked indoors
+on 2026-12-22 (mean level 200, against 2031 with the Astro filter on the same scene).
+
