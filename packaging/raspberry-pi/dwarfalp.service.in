@@ -1,6 +1,6 @@
 [Unit]
 Description=dwarfAlp ASCOM Alpaca bridge for DWARFLAB telescopes
-Documentation=https://github.com/acocalypso/dwarfAlp
+Documentation=https://github.com/JGDenver/dwarfAlp
 Wants=network-online.target
 After=network-online.target bluetooth.target
 

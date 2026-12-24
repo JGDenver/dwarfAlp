@@ -21,7 +21,7 @@ moves. GoTo has not been verified on the Pi yet. Start with an attended test exp
 
 ```bash
 sudo apt-get install -y git
-git clone https://github.com/acocalypso/dwarfAlp.git ~/dwarfAlp
+git clone https://github.com/JGDenver/dwarfAlp.git ~/dwarfAlp
 ~/dwarfAlp/packaging/raspberry-pi/install.sh
 ```
 
@@ -151,7 +151,9 @@ testing with PINS:
 
 - PINS answers Alpaca discovery on the same UDP port, 32227. dwarfAlp shares the port
   with it, so both servers reply to a scan.
-- Choose **No guider**. The DWARF accepts no guide pulses, so PHD2 cannot guide it.
+- Choose **No guider** or **Mount Dither**. Guide pulses are off unless
+  `pulse_guide_enabled` is set; with it, guiding through the wide camera is
+  experimental and untested on the sky.
 - The first exposure takes about 15 s, even for 1 s, while the DWARF switches to its
   astronomy mode. Do not cancel it.
 - Only the exposure times the DWARF offers work; any other time is refused with the
@@ -159,6 +161,49 @@ testing with PINS:
   [exposure times and gain](../user-guide/dwarf-mini-camera.md)). In daylight 1 s
   saturates: every pixel reads 4095, which PINS shows as a flat image. Use about
   0.001 to 0.01 s instead.
+
+## PINS settings for the DWARF
+
+PINS's defaults assume a camera that answers within seconds. A DWARF needs longer to
+start and stop a capture, so change these in the PINS / N.I.N.A. profile before the
+first session. The values are the ones used with a DWARF mini.
+
+| Setting (profile key) | Default | Use | Why |
+| --- | --- | --- | --- |
+| Camera timeout (`CameraSettings-Timeout`) | 60 s | 180 s | A capture can take 25 to 60 s to start and up to 60 s to stop. With 60 s PINS reports "camera download failed". |
+| Autofocus timeout (`FocuserSettings-AutoFocusTimeoutSeconds`) | 600 s | 1800 s | An autofocus run takes many frames and focus moves. |
+| Plate solve exposure (`PlateSolveSettings-ExposureTime`) | 2 s | 5 s | 2 s frames often did not solve; 5 s did. |
+
+They are in the N.I.N.A. options, or can be set on the Pi through PINS's API, one line
+per setting:
+
+```bash
+curl "http://127.0.0.1:1888/v2/api/profile/change-value?settingpath=CameraSettings-Timeout&newValue=180"
+curl "http://127.0.0.1:1888/v2/api/profile/change-value?settingpath=FocuserSettings-AutoFocusTimeoutSeconds&newValue=1800"
+curl "http://127.0.0.1:1888/v2/api/profile/change-value?settingpath=PlateSolveSettings-ExposureTime&newValue=5"
+```
+
+Focal lengths, pixel sizes and guider values for the DWARF mini are in the
+[DWARF mini test checklist](../development/dwarf-mini-field-tests.md#values-to-enter).
+
+## Desktop shortcut for the setup page
+
+On a Pi with a desktop, this adds a **dwarfAlp Setup** icon that opens the
+[setup page](../user-guide/configuration.md#setup-page). It needs a browser; the PINS
+image has none, so install Chromium first.
+
+```bash
+sudo apt-get install -y chromium rpi-chromium-mods
+cat > ~/Desktop/dwarfalp-setup.desktop <<'EOT'
+[Desktop Entry]
+Type=Application
+Name=dwarfAlp Setup
+Icon=/home/pi/dwarfAlp/images/dwarfalplogo.png
+Exec=xdg-open http://localhost:11111/setup
+Terminal=false
+EOT
+chmod +x ~/Desktop/dwarfalp-setup.desktop
+```
 
 ## Logs and updates
 

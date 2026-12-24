@@ -48,6 +48,9 @@ See [device support](docs/user-guide/device-models.md) for details.
 - Wi-Fi onboarding through BLE provisioning
 - Simulation mode for setup without hardware
 - Headless [Raspberry Pi service](docs/getting-started/raspberry-pi.md) for PINS / Touch 'N' Stars or remote N.I.N.A.
+- Browser [setup page](docs/user-guide/configuration.md#setup-page) at `/setup` for the settings changed in the field
+- Wired USB link to a DWARF mini with automatic fallback to Wi-Fi
+- Experimental: the [wide-angle camera](docs/user-guide/wide-camera.md) as a second Alpaca camera, and guide pulses
 - Structured logs and a generated API/protocol reference
 
 ## Quick start
@@ -63,7 +66,30 @@ See [device support](docs/user-guide/device-models.md) for details.
 See the [Windows installation guide](docs/getting-started/installation.md) if you
 prefer to run from source or need release checksum instructions.
 
-### 2. Connect the DWARF
+### 2. PINS on Raspberry Pi
+
+Use this instead of step 1 to run dwarfAlp as a background service on a Raspberry Pi,
+beside PINS / Touch 'N' Stars. There is nothing to download from the releases page:
+the Pi runs dwarfAlp from source and the installer fetches what it needs.
+
+1. Use a Raspberry Pi 5 with 64-bit Raspberry Pi OS Trixie (the PINS image works) and
+   internet access during the installation.
+2. On the Pi, as the same user that runs PINS (`pi` by default):
+
+   ```bash
+   sudo apt-get install -y git
+   git clone https://github.com/JGDenver/dwarfAlp.git ~/dwarfAlp
+   ~/dwarfAlp/packaging/raspberry-pi/install.sh
+   ```
+
+3. Open `http://<pi address>:11111/setup` in a browser, on the Pi or on a phone on the
+   same network. On the PINS hotspot the address is `http://10.42.0.1:11111/setup`.
+
+The [Raspberry Pi guide](docs/getting-started/raspberry-pi.md) covers the network
+layouts, the optional USB cable link to a DWARF mini and the PINS settings that the
+DWARF needs. This path has been tested with a DWARF mini on two Raspberry Pi 5s.
+
+### 3. Connect the DWARF
 
 1. Power on the telescope and connect the PC to the same network. The device can be
    in its own access-point (AP) mode or connected to your home network (STA mode).
@@ -75,18 +101,37 @@ prefer to run from source or need release checksum instructions.
 Use the **Provisioning** tab if the DWARF still needs home-network credentials. The
 [first-run guide](docs/getting-started/first-run.md) explains both network modes.
 
-### 3. Connect NINA
+> **On a Raspberry Pi** there is no Control Center and the server starts by itself.
+> Set the model and the DWARF's address on the setup page (`/setup`), select **Save**,
+> then **Restart**. The status box on that page shows whether the DWARF answers. Leave
+> latitude, longitude and time zone empty if you travel: the site then comes from
+> PINS each time the mount connects. To give the DWARF Wi-Fi credentials, run
+> `~/dwarfAlp/.venv/bin/dwarf-alpaca guide` on the Pi.
+
+### 4. Connect NINA
 
 With dwarfAlp still running, open NINA and scan for Alpaca equipment. Add the DWARF
 camera, telescope, focuser, and—where supported—filter wheel, then connect them.
 Follow the illustrated [NINA setup guide](docs/user-guide/nina.md) for the exact
 order and discovery checks.
 
-### 4. Verify safely
+> **On a Raspberry Pi** do the same in Touch 'N' Stars: scan for Alpaca equipment, or
+> add the devices at `127.0.0.1` port `11111`. PINS answers the same scan, so both
+> servers are listed. Raise the camera and autofocus timeouts in PINS before the first
+> session; see
+> [PINS settings for the DWARF](docs/getting-started/raspberry-pi.md#pins-settings-for-the-dwarf).
+> After every dwarfAlp restart the equipment has to be reconnected in Touch 'N' Stars.
+
+### 5. Verify safely
 
 Begin with an attended short exposure. Indoors or in daylight, use very low gain and
 a millisecond exposure on DWARF 2/3; ordinary astronomy values can saturate the
 sensor. Confirm that NINA receives the FITS image before starting a sequence.
+
+> **On a Raspberry Pi** with a DWARF mini, the first exposure after connecting can take
+> up to a minute before the first frame arrives. Do not cancel it. The
+> [DWARF mini test checklist](docs/development/dwarf-mini-field-tests.md) lists the
+> values to enter and the checks to run indoors and at night.
 
 ## Simulation
 
@@ -98,6 +143,7 @@ NINA normally. See [simulation mode](docs/getting-started/simulation.md).
 
 - [Documentation home](docs/README.md)
 - [Installation](docs/getting-started/installation.md) and [first run](docs/getting-started/first-run.md)
+- [Raspberry Pi with PINS](docs/getting-started/raspberry-pi.md) and the [DWARF mini test checklist](docs/development/dwarf-mini-field-tests.md)
 - [NINA setup](docs/user-guide/nina.md)
 - [DWARF Draco guide](docs/user-guide/draco.md)
 - [Configuration reference](docs/user-guide/configuration.md)
@@ -117,6 +163,9 @@ NINA normally. See [simulation mode](docs/getting-started/simulation.md).
 - DWARF 2 has no built-in filter wheel and does not expose one through Alpaca.
 - Draco: GoTo, calibration and long exposures still need a night-sky verification;
   the rotator covers 180 degrees, so set NINA's rotator range type to *Half*.
+- Raspberry Pi: verified only with a DWARF mini and PINS on a Raspberry Pi 5. On the
+  mini a capture can take 25 to 60 s to start and 10 to 60 s to stop; guiding through
+  the wide camera has not been tested on the sky.
 
 ## Contributing
 
